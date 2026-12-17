@@ -328,3 +328,5 @@ button.link.danger { color: var(--g0); }
 }
 .style-sample .qa { flex: none; overflow: visible; }
 .preview-card .label { margin: .6rem 0 .3rem; }
+.chart-avg { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.chart-avg b { color: var(--text); font-weight: 600; }

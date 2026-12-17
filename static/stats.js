@@ -55,6 +55,9 @@ function render(root, tip, d, tags, reload) {
     return arr.map((v, i) => ({ label: dayLabel(i - days), value: (sum += v) }));
   };
 
+  // Mean per day over the range (today included, as it is a day of the range).
+  const avg = (arr, unit) => ({ value: arr.reduce((a, b) => a + b, 0) / arr.length, unit });
+
   const rangeSel = el("select", { "aria-label": "Range",
     onchange: (e) => { days = +e.target.value; reload(); } },
     RANGES.map((n) => el("option", { value: n, selected: n === days }, `${n} days`)));
@@ -75,8 +78,10 @@ function render(root, tip, d, tags, reload) {
   const sched = d.scheduled_future.map((v, i) => ({ label: i ? dayLabel(i) : "Today", value: v }));
   const grid = el("div", { class: "charts" },
     chart(tip, "Schedule", [{ subtitle: `Cards due today (overdue included) and on each of the next ${days} days`,
-      points: sched, opt: { wide: true } }]),
-    chart(tip, "Reviews", [{ subtitle: "Repetitions per day", points: past(d.reviews) }]),
+      points: sched, opt: { wide: true } }],
+      { ...avg(d.scheduled_future.slice(1), "cards/day"), note: `next ${days} days, today not included` }),
+    chart(tip, "Reviews", [{ subtitle: "Repetitions per day", points: past(d.reviews) }],
+      avg(d.reviews, "reviews/day")),
     chart(tip, "Retention", [
       { key: "day", label: "Per day", subtitle: "Scheduled reviews graded 2 or more, %",
         points: past(d.retention), opt: { max: 100, unit: "%" } },
@@ -85,11 +90,13 @@ function render(root, tip, d, tags, reload) {
     chart(tip, "Cards learned", [
       { key: "day", label: "Per day", subtitle: "First successful grade per day", points: past(d.learned) },
       { key: "sum", label: "Cumulative", subtitle: "Cards learned in total",
-        points: cumulative(d.learned, d.learned_before), opt: { line: true } }]),
+        points: cumulative(d.learned, d.learned_before), opt: { line: true } }],
+      avg(d.learned, "cards/day")),
     chart(tip, "Cards added", [
       { key: "day", label: "Per day", subtitle: "New cards per day", points: past(d.added) },
       { key: "sum", label: "Cumulative", subtitle: "Cards added in total",
-        points: cumulative(d.added, d.added_before), opt: { line: true } }]));
+        points: cumulative(d.added, d.added_before), opt: { line: true } }],
+      avg(d.added, "cards/day")));
 
   const gradeLabels = ["Not seen", "0", "1", "2", "3", "4", "5"];
   const dist = el("div", { class: "charts" },
@@ -145,11 +152,14 @@ function svg(tag, attrs = {}) {
 
 // A chart card. variants: [{key, label, subtitle, points, opt}]; with more than one, a
 // toggle switches between them (remembered per chart).
-function chart(tip, title, variants) {
+function chart(tip, title, variants, mean = null) {
   let current = variants.find((v) => v.key === modes[title]) || variants[0];
   const sub = el("div", { class: "chart-sub" });
   const plot = el("div", { class: "chart-plot" });
-  const head = el("div", { class: "chart-head" }, el("h3", {}, title));
+  const head = el("div", { class: "chart-head" }, el("h3", {}, title),
+    mean ? el("span", { class: "chart-avg", title: mean.note || `mean over the last ${days + 1} days` },
+      "avg ", el("b", {}, mean.value.toLocaleString(undefined,
+        { minimumFractionDigits: 1, maximumFractionDigits: 1 })), " ", mean.unit) : null);
   if (variants.length > 1) {
     head.append(segmented(variants.map((v) => [v.key, v.label]), current.key, (key) => {
       current = variants.find((v) => v.key === key);
