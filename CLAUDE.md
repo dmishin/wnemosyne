@@ -67,7 +67,9 @@ which 1989 are active, and uses only card types 1 and 2.
 - **Never change the schema.** Write only what Mnemosyne itself writes for these operations.
 - **Commit after every grade**, because the hub can kill the app at any moment.
 - **Never open a database the desktop Mnemosyne has open.** By default the app works on its own copy in
-  `APP_DATA_DIR`.
+  `APP_DATA_DIR`. The default `source_db` is the user's real database,
+  `C:\Users\dim\Dropbox\Lang\mnemosyne.db` (often open in the desktop app; it is only copied, with its
+  `-journal`, and the copy is rolled back and checked).
 
 ## Architecture
 
@@ -115,6 +117,7 @@ API:
   last = today): `scheduled_past`, `reviews`, `added`, `learned`, `retention`; `scheduled_future`
   for the next `days` days; `grades` (-1..5) and `easiness` (24 bins from 1.3) for the `cards` filter
   (a tag includes its subtags).
+- `POST /api/quit`: exit the server (Quit button, Ctrl+Q); the page then tries `window.close()`.
 - `GET /media/<path>`: a file from the `<db>_media` folder.
 
 ## Hub contract (from APP_GUIDE.md)

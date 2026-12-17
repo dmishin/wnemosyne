@@ -5,9 +5,11 @@ Scheduler keys and defaults follow libmnemosyne/configuration.py.
 import json
 import os
 import shutil
+import sqlite3
 import uuid
 
-DEFAULT_SOURCE_DB = "C:/Users/dim/Prog/mnemosyne-2.9/mnemosyne.db"
+# The desktop Mnemosyne database (it is only copied, never opened).
+DEFAULT_SOURCE_DB = "C:/Users/dim/Dropbox/Lang/mnemosyne.db"
 
 DEFAULTS = {
     # Database the app works on. Relative paths are relative to the data folder.
@@ -71,9 +73,36 @@ class Settings(dict):
         if os.path.isdir(src_media) and not os.path.exists(dst_media):
             shutil.copytree(src_media, dst_media + ".copying")
             os.replace(dst_media + ".copying", dst_media)
-        # A leftover rollback journal travels with the db; SQLite resolves it on open.
-        if os.path.exists(src + "-journal"):
-            shutil.copyfile(src + "-journal", dst + "-journal")
-        shutil.copyfile(src, dst + ".copying")
-        os.replace(dst + ".copying", dst)
+        # The desktop app may have the source open, inside a transaction (it then has a
+        # -journal). Copy the db with its journal: opening the copy rolls the journal
+        # back, which leaves the last state the desktop app committed. Retry if the copy
+        # was torn by a write during copying.
+        tmp = dst + ".copying"
+        for attempt in range(5):
+            for p in (tmp, tmp + "-journal"):
+                if os.path.exists(p):
+                    os.remove(p)
+            shutil.copyfile(src, tmp)
+            if os.path.exists(src + "-journal"):
+                shutil.copyfile(src + "-journal", tmp + "-journal")
+            if _is_intact(tmp):
+                break
+        else:
+            raise RuntimeError(f"Could not make an intact copy of {src}; close Mnemosyne "
+                               "and start again.")
+        os.replace(tmp, dst)
         return dst
+
+
+def _is_intact(path):
+    """Open (and so recover) a copied database and check it."""
+    try:
+        con = sqlite3.connect(path)
+        try:
+            ok = con.execute("pragma quick_check").fetchone()[0] == "ok"
+            con.execute("select count() from cards").fetchone()
+            return ok
+        finally:
+            con.close()
+    except sqlite3.DatabaseError:
+        return False

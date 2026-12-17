@@ -14,8 +14,9 @@ python -m pytest -q    # tests
 The only dependency is Flask (and pytest for the tests).
 
 On the first run the app creates `data/settings.json`. It copies `source_db` (by default
-`C:/Users/dim/Prog/mnemosyne-2.9/mnemosyne.db`), together with its `_media` folder, to
-`data/mnemosyne.db`, and from then on works on that copy. To use another database, edit `db_path`
+`C:/Users/dim/Dropbox/Lang/mnemosyne.db`), together with its `_media` folder, to
+`data/mnemosyne.db`, and from then on works on that copy. If the desktop app has the database
+open, the copy gets its last saved state. To use another database, edit `db_path`
 or `source_db` in the settings and restart. Do not point the app at a database that the desktop
 Mnemosyne has open.
 
@@ -32,3 +33,4 @@ design, scope and plan.
 | A | Add cards (anywhere) |
 | Ctrl+Enter | Save in the add/edit dialog |
 | Ctrl+D | Activate a saved set: ↑/↓ or 1–9, then Enter |
+| Ctrl+Q | Quit: stop the server and close the window |

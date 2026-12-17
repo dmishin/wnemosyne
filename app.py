@@ -71,6 +71,19 @@ def health():
     return "ok"
 
 
+@app.post("/api/quit")
+def quit_app():
+    """Exit the server. Every change is already committed; under the hub the next
+    request starts the app again."""
+    def exit_soon():
+        with _lock:                 # wait for a request that is writing
+            if "db" in _state:
+                _state["db"].close()
+            os._exit(0)
+    threading.Timer(0.3, exit_soon).start()
+    return jsonify(ok=True)
+
+
 @app.get("/")
 def index():
     return send_from_directory(STATIC, "index.html")
