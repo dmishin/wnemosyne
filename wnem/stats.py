@@ -85,8 +85,36 @@ class Stats:
                 for a, p in zip(actual, projected)]
 
     def scheduled_future(self, days):
-        """Cards becoming due on each of the next `days` days (active cards only)."""
-        return [self.sch.card_count_scheduled_n_days_from_now(n) for n in range(1, days + 1)]
+        """Today (all cards due now, overdue included), then the cards becoming due on each
+        of the next `days` days (active cards only)."""
+        return [self.sch.scheduled_count()] + \
+            [self.sch.card_count_scheduled_n_days_from_now(n) for n in range(1, days + 1)]
+
+    def count_before(self, days, sql, args):
+        """Log rows before the first day of the range: the base of a cumulative series."""
+        return self.con.execute(sql, [self.start_of_day_n_days_ago(days)] + list(args)
+                                ).fetchone()[0]
+
+    def added_before(self, days):
+        return self.count_before(days, "select count() from log where timestamp<? and "
+                                 "event_type=?", [ev.ADDED_CARD])
+
+    def learned_before(self, days):
+        return self.count_before(days, "select count() from log where timestamp<? and "
+                                 "event_type=? and grade>=2 and ret_reps==0", [ev.REPETITION])
+
+    def retention_smoothed(self, days, window=7):
+        """Retention over the `window` days ending on each day, weighted by reviews."""
+        seen = self._per_day("""select timestamp from log where ?<=timestamp and timestamp<?
+            and event_type=? and scheduled_interval!=0""", [ev.REPETITION], days + window - 1)
+        correct = self._per_day("""select timestamp from log where ?<=timestamp and
+            timestamp<? and event_type=? and scheduled_interval!=0 and grade>=2""",
+                                [ev.REPETITION], days + window - 1)
+        result = []
+        for i in range(window - 1, len(seen)):
+            s_, c_ = sum(seen[i - window + 1:i + 1]), sum(correct[i - window + 1:i + 1])
+            result.append(round(100.0 * c_ / s_, 1) if s_ else None)
+        return result
 
     # Card distributions.
 
@@ -141,10 +169,12 @@ class Stats:
         today = self.start_of_day_n_days_ago(0)
         return {"days": days, "cards": cards, "today_start": today,
                 "summary": self.summary(days),
-                "scheduled_past": self.scheduled_past(days),
                 "scheduled_future": self.scheduled_future(days),
                 "added": self.cards_added(days),
+                "added_before": self.added_before(days),
                 "learned": self.cards_learned(days),
+                "learned_before": self.learned_before(days),
+                "retention_smoothed": self.retention_smoothed(days),
                 "reviews": self.reviews(days),
                 "retention": self.retention(days),
                 "grades": self.grades(cards),

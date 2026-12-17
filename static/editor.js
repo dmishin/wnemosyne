@@ -1,6 +1,9 @@
 // Add / edit dialog, and delete with confirmation.
 // After a change, a "cards-changed" event is sent on window so views can reload.
-import { api, el, toast } from "./util.js";
+import { api, el, qaBox, segmented, toast } from "./util.js";
+
+// Short names for the type buttons.
+const SHORT = { "1": "One way", "2": "Both ways", "3": "Vocabulary" };
 
 let cardTypes = null;
 let tagNames = [];
@@ -65,9 +68,14 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
   const grade = el("select", {},
     el("option", { value: "-1" }, "Yet to learn"),
     [2, 3, 4, 5].map((g) => el("option", { value: String(g) }, `Grade ${g}: already known`)));
-  const typeSelect = el("select", { disabled: mode === "edit" },
-    (mode === "edit" ? [type] : cardTypes).map((t) => el("option", { value: t.id }, t.name)));
-  typeSelect.value = type.id;
+  const typeSelect = segmented(
+    (mode === "edit" ? [type] : cardTypes).map((t) => [t.id, SHORT[t.id] || t.name, t.name]),
+    type.id, (id) => {
+      const keep = values();
+      type = cardTypes.find((t) => t.id === id);
+      drawFields(keep);
+    }, "Card type");
+  if (mode === "edit") typeSelect.classList.add("fixed");
   const message = el("div", { class: "editor-msg" });
 
   function drawFields(values = {}) {
@@ -80,11 +88,6 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
     fieldsBox.querySelectorAll("textarea").forEach((t) => (v[t.name] = t.value));
     return v;
   }
-  typeSelect.addEventListener("change", () => {
-    const keep = values();
-    type = cardTypes.find((t) => t.id === typeSelect.value);
-    drawFields(keep);
-  });
   drawFields(mode === "edit" ? card.fields : {});
 
   async function save(force = false) {
@@ -116,18 +119,39 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
     }
   }
 
+  async function preview() {
+    const r = await post("/api/preview", { card_type_id: type.id, fields: values() });
+    if (r.status !== 200) { message.textContent = r.data.error || "Preview failed"; return; }
+    const tagNames = tags.value.split(",").map((t) => t.trim()).filter(Boolean);
+    const pv = el("dialog", { class: "editor preview" },
+      el("h2", {}, "Preview"),
+      r.data.map((c) => el("section", { class: "preview-card" },
+        r.data.length > 1 ? el("div", { class: "label" }, c.view) : null,
+        el("div", { class: "label" }, "Question"),
+        qaBox("question", c.question, tagNames),
+        el("div", { class: "label" }, "Answer"),
+        qaBox("answer", c.answer, tagNames))),
+      el("div", { class: "editor-buttons" }, el("span", { class: "spacer" }),
+        el("button", { class: "primary", onclick: () => pv.close() }, "Close")));
+    pv.addEventListener("keydown", (e) => e.stopPropagation());
+    pv.addEventListener("close", () => { pv.remove(); dlg.querySelector("textarea")?.focus(); });
+    document.body.append(pv);
+    pv.showModal();
+  }
+
   const buttons = [
     mode === "edit" ? el("button", { class: "danger", onclick: async () => {
       if (await deleteCard(cardId, card.sister_count)) dlg.close();
     } }, "Delete…") : null,
     el("span", { class: "spacer" }),
+    el("button", { onclick: preview, title: "Preview (Ctrl+P)" }, "Preview"),
     el("button", { onclick: () => dlg.close() }, mode === "add" ? "Close" : "Cancel"),
     el("button", { class: "primary", onclick: () => save() },
       mode === "add" ? "Add" : "Save", " ", el("kbd", {}, "Ctrl+Enter")),
   ];
   dlg.append(...[
     el("h2", {}, mode === "add" ? "Add cards" : "Edit card"),
-    el("label", {}, el("span", {}, "Card type"), typeSelect),
+    el("div", { class: "field-row" }, el("span", {}, "Card type"), typeSelect),
     fieldsBox,
     el("label", {}, el("span", {}, mode === "edit" && card.sister_count > 1
       ? `Tags (for all ${card.sister_count} sister cards)` : "Tags"), tags, tagList),
@@ -137,6 +161,7 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
   dlg.addEventListener("keydown", (e) => {
     e.stopPropagation();       // keep review shortcuts out of the dialog
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
+    if ((e.key === "p" || e.key === "P") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); preview(); }
   });
   dlg.addEventListener("close", () => dlg.remove());
   document.body.append(dlg);

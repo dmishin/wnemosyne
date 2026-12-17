@@ -3,9 +3,10 @@ import { mountReview } from "./review.js";
 import { mountCards } from "./cards.js";
 import { mountStats } from "./stats.js";
 import { mountActivate } from "./activate.js";
+import { mountSettings } from "./settings.js";
 import { openEditor } from "./editor.js";
 import { openQuickSets } from "./quickset.js";
-import { api, el, toast } from "./util.js";
+import { api, el, loadTagStyles, toast } from "./util.js";
 
 // Stop the server, then close the window. Browsers let a page close only a window that a
 // script opened or that has a single history entry; otherwise a "closed" screen stays.
@@ -18,7 +19,8 @@ async function quit() {
     el("p", {}, "You can close this tab. Reloading the page starts the app again.")));
 }
 
-const routes = { review: mountReview, cards: mountCards, activate: mountActivate, stats: mountStats };
+const routes = { review: mountReview, cards: mountCards, activate: mountActivate, stats: mountStats,
+                 settings: mountSettings };
 let unmount = null;
 
 function route() {
@@ -52,4 +54,4 @@ document.addEventListener("keydown", (e) => {
   e.preventDefault();
   openEditor({ mode: "add" });
 });
-route();
+loadTagStyles().then(route);

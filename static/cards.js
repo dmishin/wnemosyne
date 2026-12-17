@@ -1,5 +1,5 @@
 // Card browser: search, tag filter, sortable table, details pane with edit and delete.
-import { api, dueDate, el, localDate, setCounters } from "./util.js";
+import { api, dueDate, el, localDate, qaBox, setCounters } from "./util.js";
 import { deleteCard, openEditor } from "./editor.js";
 
 const PAGE = 100;
@@ -90,9 +90,9 @@ export function mountCards(view) {
         el("span", { class: "spacer" }),
         el("button", { onclick: () => detail.classList.remove("open"), class: "close-detail" }, "Close")),
       el("div", { class: "label" }, "Question"),
-      el("div", { class: "qa question", html: c.question || "&nbsp;" }),
+      qaBox("question", c.question, c.tag_names),
       el("div", { class: "label" }, "Answer"),
-      el("div", { class: "qa answer", html: c.answer || "&nbsp;" }),
+      qaBox("answer", c.answer, c.tag_names),
       el("dl", { class: "props" },
         prop("Tags", c.tags === "__UNTAGGED__" ? "" : c.tags),
         prop("Active", c.active ? "yes" : "no"),

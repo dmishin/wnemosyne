@@ -97,4 +97,20 @@ def test_sample_matches_mnemosyne_per_day_queries(tmp_path):
         assert retention[k] == (round(100.0 * ok / seen, 1) if seen else None), n
     assert sum(learned) > 0 and any(r is not None for r in retention) and max(past) > 0
     assert sum(st.grades("active")) == 1989
-    assert len(st.scheduled_future(30)) == 30
+    assert len(st.scheduled_future(30)) == 31 and st.scheduled_future(1)[0] == st.sch.scheduled_count()
+
+
+def test_smoothed_retention_and_cumulative_bases(builder):
+    db, ed, _ = setup(builder, active={"UNTAGGED"})
+    st = stats_for(db)
+    # 4 days ago: 1 of 2 correct; today: 2 of 2 correct; nothing in between.
+    for d, g in ((4, 4), (4, 0), (0, 5), (0, 3)):
+        add_log(db, ev.REPETITION, local(2026, 6, 10 - d, 9), grade=g, ret_reps=2,
+                scheduled_interval=DAY)
+    add_log(db, ev.ADDED_CARD, local(2026, 5, 1, 9))          # before the range
+    add_log(db, ev.ADDED_CARD, local(2026, 6, 9, 9))          # in the range
+    add_log(db, ev.REPETITION, local(2026, 5, 1, 9), grade=2, ret_reps=0, scheduled_interval=0)
+    # Window of 7 days ending on each day: 5 and 6 days ago see nothing yet.
+    assert st.retention_smoothed(5, window=7) == [None, 50.0, 50.0, 50.0, 50.0, 75.0]
+    assert st.retention_smoothed(5, window=1) == st.retention(5)
+    assert st.added_before(3) == 1 and st.learned_before(3) == 1

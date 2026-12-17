@@ -20,7 +20,7 @@ from wnem.edit import Duplicates, EditError, Editor
 from wnem.db import Database
 from wnem.review import ReviewController, StaleCard
 from wnem.scheduler import DAY, SM2Scheduler
-from wnem.settings import Settings
+from wnem.settings import Settings, EDITABLE, validate_scheduler, validate_tag_styles
 from wnem.stats import Stats
 
 # The Windows registry often maps .js to text/plain; browsers then refuse ES modules.
@@ -374,6 +374,57 @@ def activation_delete_set(set_id):
         act.delete_set(set_id)
         return act.state()
     return modify(action, Activation)
+
+
+# Settings.
+
+def settings_json(s):
+    st = s["settings"]
+    db_path = os.path.abspath(st.db_path())
+    return {"paths": {"database": db_path, "media": db_path + "_media",
+                      "source_db": st.get("source_db"),
+                      "settings_file": os.path.abspath(st.path)},
+            "scheduler": {k: st.get(k) for k in EDITABLE},
+            "tag_styles": st.get("tag_styles") or {}}
+
+
+@app.get("/api/settings")
+def settings_get():
+    with _lock:
+        return jsonify(settings_json(state()))
+
+
+@app.post("/api/settings")
+def settings_set():
+    body = request.get_json(force=True)
+    with _lock:
+        s = state()
+        try:
+            sched = validate_scheduler(body.get("scheduler") or {})
+            styles = validate_tag_styles(body["tag_styles"]) if "tag_styles" in body else None
+        except ValueError as e:
+            return jsonify(error=str(e)), 400
+        st = s["settings"]
+        changed = {k: v for k, v in sched.items() if st.get(k) != v}
+        st.update(changed)
+        if styles is not None:
+            st["tag_styles"] = styles
+        st.save()
+        if changed:             # the scheduler reads the settings; rebuild its queue
+            s["rc"].reset_but_try_to_keep_current_card()
+        return jsonify(settings_json(s))
+
+
+@app.post("/api/preview")
+def preview():
+    """Render the cards a fact would make, without saving anything."""
+    body = request.get_json(force=True)
+    ct = editable_type(str(body.get("card_type_id") or ""))
+    if ct is None:
+        return jsonify(error="This card type cannot be previewed."), 400
+    data = {k: str(v) for k, v in (body.get("fields") or {}).items() if str(v).strip()}
+    return jsonify([{"view": v.name, "question": render.body(data, v.q_keys),
+                     "answer": render.body(data, v.a_keys)} for v in ct.views])
 
 
 @app.get("/media/<path:path>")

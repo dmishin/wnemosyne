@@ -229,7 +229,7 @@ dialog.editor textarea:focus, dialog.editor input:focus, dialog.editor select:fo
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: .75rem; }
 .chart { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   padding: .7rem .9rem; min-width: 0; }
-.chart:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+.chart.wide { grid-column: 1 / -1; }
 .chart h3 { font-size: .95rem; margin: 0; font-weight: 600; }
 .chart-plot { margin: .4rem 0; min-height: 180px; }
 .chart-plot svg { display: block; }
@@ -241,11 +241,6 @@ dialog.editor textarea:focus, dialog.editor input:focus, dialog.editor select:fo
 .chart .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .chart .hit { fill: transparent; }
 .chart .hit:hover { fill: color-mix(in srgb, var(--text) 6%, transparent); }
-.chart-table summary { color: var(--muted); font-size: .8rem; cursor: pointer; }
-.chart-table table { border-collapse: collapse; font-size: .85rem; margin-top: .3rem;
-  font-variant-numeric: tabular-nums; }
-.chart-table td { padding: .1rem .8rem .1rem 0; border-bottom: 1px solid var(--line); }
-.chart-table td:last-child { text-align: right; }
 .chart-tip { position: fixed; z-index: 50; pointer-events: none; background: var(--panel);
   border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow);
   padding: .3rem .55rem; font-size: .85rem; display: flex; flex-direction: column; }
@@ -266,3 +261,70 @@ dialog.quickset.busy { cursor: progress; opacity: .7; }
 .quickset-foot { display: flex; align-items: center; gap: .5rem; }
 .quickset-foot a { color: var(--accent); }
 .quickset-list:focus { outline: none; }
+
+/* Segmented toggle */
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+  background: var(--panel); }
+.seg button { border: 0; border-radius: 0; padding: .3em .8em; background: transparent; color: var(--muted);
+  font-size: .9rem; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+  color: var(--text); font-weight: 600; }
+.seg button:hover { color: var(--text); }
+.seg.fixed button { pointer-events: none; }
+dialog.editor .field-row { display: grid; grid-template-columns: 9rem 1fr; gap: .8rem; align-items: center;
+  margin-bottom: .8rem; }
+dialog.editor .field-row > span { color: var(--muted); font-size: .9rem; }
+dialog.editor .field-row .seg { justify-self: start; }
+
+/* Chart extras */
+.chart-head { display: flex; align-items: center; gap: .6rem; min-height: 1.9rem; }
+.chart-head .seg { margin-left: auto; }
+.chart-head .seg button { font-size: .8rem; padding: .2em .65em; }
+.chart .line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round;
+  stroke-linecap: round; }
+.chart .line-point { fill: var(--series-1); }
+.chart .line-dot { fill: var(--series-1); stroke: var(--panel); stroke-width: 2; }
+.chart .crosshair { stroke: var(--muted); stroke-width: 1; opacity: .6; }
+
+/* Preview */
+dialog.preview { width: min(46rem, 94vw); max-height: 90vh; }
+.preview-card { margin-bottom: 1rem; }
+.preview-card .qa { min-height: 4rem; }
+
+/* Settings */
+.settings { overflow: auto; padding: 1rem 1.25rem 2rem; max-width: 960px; margin: 0 auto; width: 100%; }
+.settings h2 { font-size: 1.3rem; margin: .2rem 0 1rem; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: .9rem 1.1rem; margin-bottom: 1rem; }
+.panel h3 { margin: 0 0 .8rem; font-size: 1rem; }
+.panel .help { color: var(--muted); font-size: .88rem; margin: -.3rem 0 .9rem; line-height: 1.5; }
+.panel-buttons { display: flex; gap: .5rem; margin-top: .8rem; }
+.path-row { display: grid; grid-template-columns: 8rem 1fr auto; gap: .2rem .8rem; align-items: center;
+  margin-bottom: .6rem; }
+.path-label { color: var(--muted); font-size: .9rem; }
+code.path { font-size: .85rem; background: var(--bg); padding: .3rem .5rem; border-radius: 6px;
+  overflow-wrap: anywhere; user-select: all; }
+.path-hint { grid-column: 2 / -1; color: var(--muted); font-size: .8rem; }
+button.small { padding: .25em .7em; font-size: .85rem; }
+label.setting { display: grid; grid-template-columns: 16rem 8rem 1fr; gap: .8rem; align-items: center;
+  margin-bottom: .5rem; }
+label.setting input[type="checkbox"] { justify-self: start; width: 1.1rem; height: 1.1rem; }
+label.setting small { color: var(--muted); }
+.tag-style { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: .8rem 0;
+  border-top: 1px solid var(--line); }
+.tag-style-head { display: flex; gap: .5rem; margin-bottom: .4rem; }
+.tag-style-head input { flex: 1; }
+textarea.css { width: 100%; font: .85rem/1.45 ui-monospace, Consolas, monospace; color: inherit;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .5rem; resize: vertical; }
+.style-sample { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+.style-sample .qa { min-height: 3rem; padding: .6rem; }
+.sample-head { display: flex; align-items: center; justify-content: space-between; color: var(--muted); }
+button.link.danger { color: var(--g0); }
+@media (max-width: 760px) {
+  .tag-style, label.setting { grid-template-columns: 1fr; }
+  .path-row { grid-template-columns: 1fr auto; }
+  .path-label { grid-column: 1 / -1; }
+}
+.style-sample .qa { flex: none; overflow: visible; }
+.preview-card .label { margin: .6rem 0 .3rem; }

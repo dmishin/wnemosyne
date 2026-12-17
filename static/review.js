@@ -1,5 +1,5 @@
 // Review screen: question, show answer, grades 0-5.
-import { api, el, setCounters, toast } from "./util.js";
+import { api, el, qaBox, setCounters, toast } from "./util.js";
 import { deleteCard, openEditor } from "./editor.js";
 
 // Tooltips from libmnemosyne/review_controllers/SM2_controller.py.
@@ -80,10 +80,9 @@ export function mountReview(view) {
       el("button", { class: "link", onclick: () => deleteCard(c.id, c.sister_count) }, "Delete"));
     root.replaceChildren(
       el("div", { class: "label" }, "Question", data.learning_ahead ? " · learning ahead" : "", tools),
-      el("div", { class: "qa question", html: c.question || "&nbsp;" }),
+      qaBox("question", c.question, c.tags),
       el("div", { class: "label" }, "Answer"),
-      el("div", { class: "qa answer" + (answered ? "" : " hidden"),
-                  html: answered ? (c.answer || "&nbsp;") : "&nbsp;" }),
+      qaBox("answer", answered ? c.answer : "", c.tags, answered ? "" : "hidden"),
       el("div", { class: "actions" }, actions),
       el("div", { class: "hint" }, tagText ? `Tags: ${tagText}` : "", tagText && hint ? " · " : "", hint),
     );

@@ -16,6 +16,8 @@ In scope:
 - **Activating cards and saved sets:** choose card types / fact views and tags (active tags, or all
   but forbidden tags), live count, apply; save, load, rename and delete named sets.
 - **Viewing statistics:** schedule, grades, easiness, cards learned and retention.
+- **Settings page:** database paths (with copy), scheduler options, and custom CSS per tag for
+  the card text (stored in settings.json as `tag_styles`, never in the database).
 
 Out of scope: card type management and changing a card's type; cloze and user-defined card types
 (they are shown, but cannot be added or edited); uploading media; import and export; sync; plugins; science logs; LaTeX; the
@@ -76,7 +78,7 @@ which 1989 are active, and uses only card types 1 and 2.
 ```
 app.py              Flask app: routes, bind_address(), IdleExit(600), one global lock around DB/scheduler
 broker_client.py    copied from personal-app-hub (do not edit)
-wnem/settings.py    APP_DATA_DIR/settings.json: db path, source db, scheduler config (Mnemosyne defaults)
+wnem/settings.py    APP_DATA_DIR/settings.json: db path, source db, scheduler config (Mnemosyne defaults), tag_styles
 wnem/db.py          sqlite3 access: Card dataclass, queue queries, counters, update card, log rows
 wnem/scheduler.py   SM2 port; queue kept in memory (rebuilt after restart, as Mnemosyne does on load)
 wnem/review.py      review controller: state EMPTY / SELECT SHOW / SELECT GRADE / SELECT AHEAD, counters
@@ -86,7 +88,7 @@ wnem/edit.py        add / edit / delete facts and cards, tags, criterion; the re
 wnem/activation.py  current criterion and saved sets; applying a criterion to all cards
 wnem/stats.py       statistics as JSON series
 static/             index.html + ES modules (app.js router, util.js, review.js, cards.js, editor.js,
-                    activate.js, stats.js),
+                    activate.js, quickset.js, stats.js, settings.js),
                     style.css, icons (made by tools/make_icons.py), manifest.json
 tests/              pytest; fixtures use a temp copy of a small generated DB (and the sample DB if present)
 ```
@@ -114,9 +116,13 @@ API:
   `POST /api/activation/sets/<_id> {name}` (renames), `POST /api/activation/sets/<_id>/delete`.
 - `GET /api/stats?days=<7|30|90|180|365>&cards=<all|active|tag:name>`: all statistics in one
   response: summary counters; per-day series for the last `days` days (index 0 = `days` ago,
-  last = today): `scheduled_past`, `reviews`, `added`, `learned`, `retention`; `scheduled_future`
-  for the next `days` days; `grades` (-1..5) and `easiness` (24 bins from 1.3) for the `cards` filter
+  last = today): `reviews`, `added`, `learned`, `retention`, `retention_smoothed` (7-day window),
+  with `added_before` / `learned_before` as bases for cumulative lines; `scheduled_future` = today
+  (all due, overdue included) and the next `days` days; `grades` (-1..5) and `easiness` (24 bins from 1.3) for the `cards` filter
   (a tag includes its subtags).
+- `GET /api/settings`: paths, scheduler options, `tag_styles`. `POST /api/settings {scheduler, tag_styles}`:
+  validated; a scheduler change rebuilds the review queue.
+- `POST /api/preview {card_type_id, fields}`: the rendered cards of a fact, nothing saved.
 - `POST /api/quit`: exit the server (Quit button, Ctrl+Q); the page then tries `window.close()`.
 - `GET /media/<path>`: a file from the `<db>_media` folder.
 

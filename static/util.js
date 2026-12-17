@@ -51,3 +51,66 @@ export function localDate(ts) {
   const p = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
+
+// Segmented toggle (radio buttons). options: [[value, label, title?]].
+export function segmented(options, value, onChange, label = "") {
+  const box = el("div", { class: "seg", role: "radiogroup", "aria-label": label || null });
+  const buttons = options.map(([v, text, title]) => el("button", {
+    type: "button", role: "radio", title: title || null,
+    onclick: () => { set(v); onChange(v); },
+  }, text));
+  function set(v) {
+    value = v;
+    options.forEach(([ov], i) => buttons[i].setAttribute("aria-checked", String(ov === v)));
+  }
+  box.append(...buttons);
+  set(value);
+  box.setValue = set;
+  return box;
+}
+
+// Custom card styles per tag (settings.tag_styles). A tag's style also applies to its
+// subtags; deeper tags come later in the sheet, so they win over their parents.
+let tagStyleClass = new Map();
+
+export function applyTagStyles(styles) {
+  const names = Object.keys(styles || {}).sort((a, b) =>
+    a.split("::").length - b.split("::").length || a.localeCompare(b));
+  tagStyleClass = new Map(names.map((n, i) => [n, `ts-${i}`]));
+  let sheet = document.getElementById("tag-styles");
+  if (!sheet) {
+    sheet = el("style", { id: "tag-styles" });
+    document.head.append(sheet);
+  }
+  // Native CSS nesting: plain declarations style the card text, nested rules
+  // (e.g. `.fk-b { color: gray }`) style parts of it.
+  sheet.textContent = names.map((n) => `.qa.${tagStyleClass.get(n)} {\n${styles[n]}\n}`).join("\n");
+}
+
+export async function loadTagStyles() {
+  try { applyTagStyles((await api("/api/settings")).tag_styles); } catch { /* keep going */ }
+}
+
+/** Tag names from a list or the "a, b" string of cards.tags. */
+export function tagList(tags) {
+  if (Array.isArray(tags)) return tags;
+  return (tags || "").split(",").map((t) => t.trim()).filter((t) => t && t !== "__UNTAGGED__");
+}
+
+/** Style classes for a card with these tags. */
+export function tagClasses(tags) {
+  const out = new Set();
+  for (const t of tagList(tags)) {
+    const parts = t.split("::");
+    for (let i = 1; i <= parts.length; i++) {
+      const c = tagStyleClass.get(parts.slice(0, i).join("::"));
+      if (c) out.add(c);
+    }
+  }
+  return [...out].join(" ");
+}
+
+/** A question or answer box with the card's tag styles. */
+export function qaBox(kind, html, tags, extra = "") {
+  return el("div", { class: `qa ${kind} ${tagClasses(tags)} ${extra}`.trim(), html: html || "&nbsp;" });
+}

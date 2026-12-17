@@ -25,7 +25,61 @@ DEFAULTS = {
     "max_ret_reps_since_lapse": 999999,
     # Written as object_id in LOADED_DATABASE log rows, like Mnemosyne's machine id.
     "machine_id": None,
+    # Custom CSS per tag for the card text: {tag name: css}. A tag's style also applies to
+    # its subtags (lang::ja gets the style of lang).
+    "tag_styles": {},
 }
+
+# Scheduler settings the settings page may change: (type, minimum, maximum).
+EDITABLE = {
+    "day_starts_at": (int, 0, 23),
+    "non_memorised_cards_in_hand": (int, 1, 1000),
+    "randomise_new_cards": (bool, None, None),
+    "randomise_scheduled_cards": (bool, None, None),
+    "max_scheduled_interval_days": (int, 1, 100000),     # None: no limit
+}
+
+
+def validate_scheduler(values):
+    """Checked copy of the editable scheduler settings in values. Raises ValueError."""
+    out = {}
+    for key, value in values.items():
+        if key not in EDITABLE:
+            raise ValueError(f"Unknown setting {key!r}")
+        kind, lo, hi = EDITABLE[key]
+        if kind is bool:
+            if not isinstance(value, bool):
+                raise ValueError(f"{key} must be true or false")
+        elif value is None and key == "max_scheduled_interval_days":
+            pass
+        else:
+            if isinstance(value, bool) or not isinstance(value, int) or not lo <= value <= hi:
+                raise ValueError(f"{key} must be a whole number from {lo} to {hi}")
+        out[key] = value
+    return out
+
+
+def validate_tag_styles(styles):
+    """{tag: css} without empty entries. The CSS goes inside one nested rule block, so its
+    braces must balance (it cannot close the block and style the whole page)."""
+    if not isinstance(styles, dict):
+        raise ValueError("tag_styles must be an object")
+    out = {}
+    for tag, css in styles.items():
+        tag, css = str(tag).strip(), str(css or "").strip()
+        if not tag or not css:
+            continue
+        depth = 0
+        for ch in css:
+            depth += (ch == "{") - (ch == "}")
+            if depth < 0:
+                break
+        if depth != 0:
+            raise ValueError(f"The style for tag '{tag}' has unbalanced braces")
+        if "</" in css:
+            raise ValueError(f"The style for tag '{tag}' contains '</'")
+        out[tag] = css
+    return out
 
 
 def data_dir():
