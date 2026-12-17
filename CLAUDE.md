@@ -80,7 +80,8 @@ app.py              Flask app: thin routes, bind_address(), IdleExit(600); Sessi
                     review controller) opened lazily; locked() / transaction() hold the one
                     global lock (transaction() commits or rolls back); errors map to 400/409/500
 broker_client.py    copied from personal-app-hub (do not edit)
-wnem/settings.py    APP_DATA_DIR/settings.json: db path, source db, scheduler config (Mnemosyne defaults), tag_styles
+wnem/settings.py    APP_DATA_DIR/settings.json: db path, source db, scheduler config (Mnemosyne defaults),
+                    tag_styles, add dialog's last used card type and tags
 wnem/db.py          sqlite3 access: Card dataclass, queue queries, counters, card list / detail
                     queries, tags, log rows and event types, rand_uuid, EditError
 wnem/scheduler.py   SM2 port; queue kept in memory (rebuilt after restart, as Mnemosyne does on load)
@@ -109,7 +110,10 @@ API:
 - `GET /api/tags`
 - `GET /api/card_types`: the editable types with their fields.
 - `POST /api/cards {card_type_id, fields, tags, grade, force}`: add cards. Returns 409 with the
-  duplicates unless `force` is set.
+  duplicates unless `force` is set. Remembers the card type and tags in settings.json.
+- `GET /api/add_defaults` → `{card_type_id, tags}`: the add dialog's last used type and tags
+  (Mnemosyne's `last_used_card_type_id` / `last_used_tags` config). `POST /api/add_defaults
+  {card_type_id}` remembers a type chosen in the dialog.
 - `POST /api/cards/<_id> {fields, tags}`: edit the card's fact; tags apply to all sister cards.
 - `POST /api/cards/<_id>/delete`: delete the fact and all its sister cards.
 - `GET /api/activation`: current criterion, saved sets, card type tree and tags, with counts.

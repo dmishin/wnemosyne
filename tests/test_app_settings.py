@@ -52,6 +52,23 @@ def test_settings_roundtrip(client, builder):
     assert client.post("/api/settings", json={"tag_styles": {"a": "}"}}).status_code == 400
 
 
+def test_add_defaults_remembered(client):
+    assert client.get("/api/add_defaults").get_json() == {"card_type_id": "", "tags": ""}
+    assert client.post("/api/add_defaults", json={"card_type_id": "3"}).status_code == 200
+    assert client.post("/api/add_defaults", json={"card_type_id": "5"}).status_code == 400
+    assert client.get("/api/add_defaults").get_json()["card_type_id"] == "3"
+    r = client.post("/api/cards", json={"card_type_id": "2", "fields": {"f": "cat", "b": "Katze"},
+                                        "tags": " de ,, animals ", "grade": -1})
+    assert r.status_code == 200
+    assert client.get("/api/add_defaults").get_json() == {"card_type_id": "2",
+                                                          "tags": "de, animals"}
+    # Kept in settings.json, so it survives a restart.
+    import app as app_module
+    app_module._session.db.close()
+    app_module._session = None
+    assert client.get("/api/add_defaults").get_json()["tags"] == "de, animals"
+
+
 def test_preview_renders_without_saving(client):
     r = client.post("/api/preview", json={"card_type_id": "2",
                                           "fields": {"f": "dog\nhound", "b": "<b>hund</b>"}})
