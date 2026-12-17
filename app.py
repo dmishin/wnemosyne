@@ -235,31 +235,7 @@ def card_add():
                                parse_tags(b.get("tags")), int(b.get("grade", -1)),
                                scheduler=s.scheduler, force=bool(b.get("force")))
         s.rc.cards_added()
-        s.settings["last_used_card_type_id"] = str(b.get("card_type_id"))
-        s.settings["last_used_tags"] = ", ".join(t.strip() for t in parse_tags(b.get("tags"))
-                                                 if t.strip())
-        s.settings.save()
     return jsonify(ids=ids)
-
-
-@app.get("/api/add_defaults")
-def add_defaults_get():
-    with locked() as s:
-        return jsonify(card_type_id=s.settings.get("last_used_card_type_id") or "",
-                       tags=s.settings.get("last_used_tags") or "")
-
-
-@app.post("/api/add_defaults")
-def add_defaults_set():
-    """Remember the card type chosen in the add dialog."""
-    type_id = str(body().get("card_type_id") or "")
-    if type_id not in BUILTIN:
-        raise ValueError(f"Unknown card type {type_id!r}")
-    with locked() as s:
-        if s.settings.get("last_used_card_type_id") != type_id:
-            s.settings["last_used_card_type_id"] = type_id
-            s.settings.save()
-        return jsonify(card_type_id=type_id)
 
 
 @app.post("/api/cards/<int:card_id>")

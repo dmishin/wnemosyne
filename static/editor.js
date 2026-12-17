@@ -49,10 +49,9 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
       return;
     }
   }
-  // Last used card type and tags, kept in settings.json (Mnemosyne keeps them in its config).
-  const last = mode === "add" ? await api("/api/add_defaults") : {};
+  const last = JSON.parse(localStorage.getItem("wnem-add") || "{}");
   let type = mode === "edit" ? card.edit_type
-    : cardTypes.find((t) => t.id === last.card_type_id) || cardTypes[0];
+    : cardTypes.find((t) => t.id === last.type) || cardTypes[0];
 
   const dlg = el("dialog", { class: "editor" });
   const fieldsBox = el("div", { class: "fields" });
@@ -66,7 +65,6 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
       const keep = values();
       type = cardTypes.find((t) => t.id === id);
       drawFields(keep);
-      api("/api/add_defaults", { card_type_id: id }).catch((e) => toast(e.message));
     }, "Card type");
   if (mode === "edit") typeSelect.classList.add("fixed");
   const message = el("div", { class: "editor-msg" });
@@ -100,6 +98,7 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
       return;
     }
     if (mode === "add") {
+      localStorage.setItem("wnem-add", JSON.stringify({ type: type.id, tags: tags.value }));
       toast(r.ids.length === 1 ? "Card added." : `${r.ids.length} cards added.`);
       drawFields();
       tagNames = (await api("/api/tags")).map((t) => t.name);

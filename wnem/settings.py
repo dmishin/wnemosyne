@@ -28,10 +28,6 @@ DEFAULTS = {
     # Custom CSS per tag for the card text: {tag name: css}. A tag's style also applies to
     # its subtags (lang::ja gets the style of lang).
     "tag_styles": {},
-    # Defaults of the add dialog, as Mnemosyne keeps them in its config: the card type is
-    # saved when it is chosen, the tags when cards are added.
-    "last_used_card_type_id": "",
-    "last_used_tags": "",
 }
 
 # Scheduler settings the settings page may change: (type, minimum, maximum).
