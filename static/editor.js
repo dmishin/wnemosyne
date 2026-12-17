@@ -56,9 +56,11 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
   const dlg = el("dialog", { class: "editor" });
   const fieldsBox = el("div", { class: "fields" });
   const [tags, tagList] = tagInput(mode === "edit" ? card.tag_names.join(", ") : (last.tags || ""));
-  const grade = el("select", {},
-    el("option", { value: "-1" }, "Yet to learn"),
-    [2, 3, 4, 5].map((g) => el("option", { value: String(g) }, `Grade ${g}: already known`)));
+  let initialGrade = -1;
+  const grade = segmented(
+    [[-1, "Yet to learn", "Learn the new cards as usual"],
+     ...[2, 3, 4, 5].map((g) => [g, String(g), `Already known: start with grade ${g}`])],
+    initialGrade, (g) => (initialGrade = g), "Initial grade");
   const typeSelect = segmented(
     (mode === "edit" ? [type] : cardTypes).map((t) => [t.id, SHORT[t.id] || t.name, t.name]),
     type.id, (id) => {
@@ -87,7 +89,7 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
   async function save(force = false) {
     message.textContent = "";
     const body = { fields: values(), tags: tags.value };
-    if (mode === "add") Object.assign(body, { card_type_id: type.id, grade: Number(grade.value), force });
+    if (mode === "add") Object.assign(body, { card_type_id: type.id, grade: initialGrade, force });
     let r;
     try {
       r = await api(mode === "add" ? "/api/cards" : `/api/cards/${cardId}`, body);
@@ -150,7 +152,7 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
     fieldsBox,
     el("label", {}, el("span", {}, mode === "edit" && card.sister_count > 1
       ? `Tags (for all ${card.sister_count} sister cards)` : "Tags"), tags, tagList),
-    mode === "add" ? el("label", {}, el("span", {}, "Initial grade"), grade) : null,
+    mode === "add" ? el("div", { class: "field-row" }, el("span", {}, "Initial grade"), grade) : null,
     message,
     el("div", { class: "editor-buttons" }, buttons)].filter(Boolean));
   dlg.addEventListener("keydown", (e) => {

@@ -247,7 +247,8 @@ dialog.editor textarea:focus, dialog.editor input:focus, dialog.editor select:fo
 .tile-value { font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; margin: .15rem 0; }
 .stats-head { display: flex; align-items: center; gap: .8rem; margin: 1rem 0 .4rem; }
 .stats-head h2 { font-size: 1.05rem; margin: 0; font-weight: 600; }
-.stats-head select { margin-left: auto; max-width: 16rem; }
+.stats-head select, .stats-head .seg { margin-left: auto; }
+.stats-head select { max-width: 16rem; }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: .5rem; }
 .chart { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   padding: .5rem .7rem; min-width: 0; }

@@ -58,9 +58,8 @@ function render(root, tip, d, tags, reload) {
   // Mean per day over the range (today included, as it is a day of the range).
   const avg = (arr, unit) => ({ value: arr.reduce((a, b) => a + b, 0) / arr.length, unit });
 
-  const rangeSel = el("select", { "aria-label": "Range",
-    onchange: (e) => { days = +e.target.value; reload(); } },
-    RANGES.map((n) => el("option", { value: n, selected: n === days }, `${n} days`)));
+  const rangeSel = segmented(RANGES.map((n) => [n, `${n} days`]), days,
+    (n) => { days = n; reload(); }, "Range");
   const cardSel = el("select", { "aria-label": "Cards",
     onchange: (e) => { cards = e.target.value; reload(); } },
     el("option", { value: "all", selected: cards === "all" }, "All cards"),
