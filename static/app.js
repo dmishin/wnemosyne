@@ -4,6 +4,7 @@ import { mountCards } from "./cards.js";
 import { mountStats } from "./stats.js";
 import { mountActivate } from "./activate.js";
 import { openEditor } from "./editor.js";
+import { openQuickSets } from "./quickset.js";
 
 const routes = { review: mountReview, cards: mountCards, activate: mountActivate, stats: mountStats };
 let unmount = null;
@@ -22,6 +23,12 @@ function route() {
 window.addEventListener("hashchange", route);
 document.getElementById("add-cards").addEventListener("click", () => openEditor({ mode: "add" }));
 document.addEventListener("keydown", (e) => {
+  // Ctrl+D: activate a saved set (overrides the browser's bookmark shortcut).
+  if ((e.key === "d" || e.key === "D") && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+    e.preventDefault();
+    openQuickSets();
+    return;
+  }
   if (e.key !== "a" || e.ctrlKey || e.altKey || e.metaKey || document.querySelector("dialog[open]")) return;
   if (e.target.closest("input, textarea, select")) return;
   e.preventDefault();

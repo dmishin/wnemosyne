@@ -31,3 +31,4 @@ design, scope and plan.
 | E | Edit the current card |
 | A | Add cards (anywhere) |
 | Ctrl+Enter | Save in the add/edit dialog |
+| Ctrl+D | Activate a saved set: ↑/↓ or 1–9, then Enter |

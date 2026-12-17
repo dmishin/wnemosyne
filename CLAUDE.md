@@ -155,7 +155,8 @@ API:
       tags + criterion, duplicates, queue update), API, editor dialog in the browser and the review
       screen (shortcut E = edit, A = add), delete with confirmation, deep link `#/cards/<id>/edit`
 - [x] H. Activate cards page (`#/activate`) with saved sets: click a set to load it, double-click
-      to load and apply; changing anything unloads the set (as in Mnemosyne)
+      to load and apply; changing anything unloads the set (as in Mnemosyne). Ctrl+D anywhere opens a quick
+      picker of saved sets (1–9 / arrows + Enter applies)
 - [x] E. Statistics (`#/stats`): KPI tiles; schedule (past as recorded + next N days), reviews,
       retention, cards learned and added per day over 7–365 days; grades and easiness for all /
       active / a tag. Hand-written SVG charts with hover tooltips and a table view per chart

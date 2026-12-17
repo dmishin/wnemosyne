@@ -192,7 +192,7 @@ export function mountActivate(view) {
       const state = await post("/api/activation/apply", { data: criterion(), name: set ? set.name : "" });
       load(state);
       toast(`${state.active_count} cards active.`);
-      window.dispatchEvent(new CustomEvent("cards-changed", { detail: { activated: true } }));
+      window.dispatchEvent(new CustomEvent("cards-changed", { detail: { activated: true, fromActivatePage: true } }));
     } catch (e) { toast(e.message); }
   }
 
@@ -224,7 +224,7 @@ export function mountActivate(view) {
     } catch (e) { toast(e.message); }
   }
 
-  const onChanged = (e) => { if (!(e.detail || {}).activated) api("/api/activation").then(load); };
+  const onChanged = (e) => { if (!(e.detail || {}).fromActivatePage) api("/api/activation").then(load); };
   window.addEventListener("cards-changed", onChanged);
   api("/api/activation").then(load).catch((e) => toast(e.message));
   return () => window.removeEventListener("cards-changed", onChanged);

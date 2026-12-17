@@ -252,3 +252,17 @@ dialog.editor textarea:focus, dialog.editor input:focus, dialog.editor select:fo
 .chart-tip[hidden] { display: none; }
 .chart-tip span { color: var(--muted); font-size: .8rem; }
 @media (max-width: 600px) { .charts { grid-template-columns: 1fr; } }
+
+/* Quick saved-set picker (Ctrl+D) */
+dialog.quickset { width: min(26rem, 94vw); }
+dialog.quickset.busy { cursor: progress; opacity: .7; }
+.quickset-list { list-style: none; margin: 0 0 1rem; padding: 0; max-height: 60vh; overflow: auto; }
+.quickset-list li { display: flex; align-items: center; gap: .7rem; padding: .5rem .6rem;
+  border-radius: 6px; cursor: pointer; }
+.quickset-list li[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
+.quickset-list kbd { min-width: 1.4em; text-align: center; }
+.quickset-name { flex: 1; }
+.quickset-current { color: var(--muted); font-size: .8rem; }
+.quickset-foot { display: flex; align-items: center; gap: .5rem; }
+.quickset-foot a { color: var(--accent); }
+.quickset-list:focus { outline: none; }

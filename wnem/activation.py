@@ -107,15 +107,17 @@ class Activation(Editor):
         if active >= self.tag_ids():
             cond.append("1")
         else:
-            cond.append(f"""exists (select 1 from tags_for_card t where t._card_id = cards._id
-                and t._tag_id in ({",".join("?" * len(active)) or "null"}))""")
+            # Not correlated: SQLite builds the set of card ids once. A correlated
+            # `exists (...)` was planned per card through i_tags_for_card_2 (O(cards²)).
+            cond.append(f"""cards._id in (select _card_id from tags_for_card
+                where _tag_id in ({",".join("?" * len(active)) or "null"}))""")
             args += sorted(active)
         for ct, fv in sorted(deactivated):
             cond.append("not (cards.card_type_id = ? and cards.fact_view_id = ?)")
             args += [ct, fv]
         if forbidden:
-            cond.append(f"""not exists (select 1 from tags_for_card t where
-                t._card_id = cards._id and t._tag_id in ({",".join("?" * len(forbidden))}))""")
+            cond.append(f"""cards._id not in (select _card_id from tags_for_card
+                where _tag_id in ({",".join("?" * len(forbidden))}))""")
             args += sorted(forbidden)
         return " and ".join(cond), args
 
