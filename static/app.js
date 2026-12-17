@@ -14,7 +14,7 @@ async function quit() {
   window.close();
   document.querySelector(".topbar").remove();
   document.getElementById("view").replaceChildren(el("div", { class: "empty" },
-    el("h2", {}, "Mnemosyne has quit"),
+    el("h2", {}, "Wnemosyne has quit"),
     el("p", {}, "You can close this tab. Reloading the page starts the app again.")));
 }
 
