@@ -138,11 +138,10 @@ API:
 - `ready_path = "/health"`. Answer quickly: the database is opened lazily.
 - GET must not change anything important, because the hub retries GET once.
 - `IdleExit(600)`. The app may be killed at any time, so there is no reliance on exit handlers.
-- The hub serves only the icons itself: `static_dir` is the repo root, and `static_paths` lists the exact
-  files (`/static/favicon.ico`, `/static/icon.svg`, …), because an exact path maps to `static_dir` + path.
-  It does not serve `/static/*`: on this machine the Windows registry maps `.js` to `text/plain`, the
-  hub's aiohttp `FileResponse` sends that type, and browsers refuse ES modules sent as `text/plain`.
-  The app itself fixes the types with `mimetypes.add_type` in app.py.
+- The hub serves `/static/*` itself (`static_dir` = `static/`), even while the app is stopped; these
+  requests do not reach the app or reset its idle timer. The page, `/api/*` and `/media/*` come from
+  the app. Run without the hub, the app serves `static/` too; on this machine the Windows registry maps
+  `.js` to `text/plain`, so app.py fixes the types with `mimetypes.add_type`.
 
 ## Conventions
 
