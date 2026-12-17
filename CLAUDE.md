@@ -61,7 +61,8 @@ wnem/scheduler.py   SM2 port; queue kept in memory (rebuilt after restart, as Mn
 wnem/review.py      review controller: state EMPTY / SELECT SHOW / SELECT GRADE / SELECT AHEAD, counters
 wnem/render.py      question/answer HTML from data_for_fact + fact views; newline→<br>; media src → /media/
 wnem/stats.py       statistics as JSON series
-static/             index.html + ES modules (app.js router, review.js, browse.js, stats.js), style.css, icons
+static/             index.html + ES modules (app.js router, util.js, review.js, cards.js, stats.js),
+                    style.css, icons (made by tools/make_icons.py), manifest.json
 tests/              pytest; fixtures use a temp copy of a small generated DB (and the sample DB if present)
 ```
 
@@ -84,7 +85,10 @@ API:
 - `ready_path = "/health"`. Answer quickly: the database is opened lazily.
 - GET must not change anything important, because the hub retries GET once.
 - `IdleExit(600)`. The app may be killed at any time, so there is no reliance on exit handlers.
-- The hub serves `static/` itself through `static_dir`, `static_paths = ["/static/*", "/favicon.ico"]`.
+- The hub serves only the icons itself (`static_dir`, with `static_paths` listing the exact icon files).
+  It does not serve `/static/*`: on this machine the Windows registry maps `.js` to `text/plain`, the
+  hub's aiohttp `FileResponse` sends that type, and browsers refuse ES modules sent as `text/plain`.
+  The app itself fixes the types with `mimetypes.add_type` in app.py.
 
 ## Conventions
 
@@ -101,11 +105,12 @@ API:
 
 - [x] 0. git init, .gitignore
 - [x] 1. This spec
-- [ ] A. Skeleton: app.py, settings + first-run DB copy, /health, static shell, icons, README
-- [ ] B. DB + SM2 scheduler + review controller port, with pytest (grade transitions, queue stages,
+- [x] A. Skeleton: app.py, settings + first-run DB copy, /health, static shell, icons, README
+- [x] B. DB + SM2 scheduler + review controller port, with pytest (grade transitions, queue stages,
       noise, midnight_UTC/adjusted_now, log row format)
-- [ ] C. Review UI: keys 0–5, space/enter = show; counters; learn-ahead prompt; media
-- [ ] D. Browse (read-only): paged table, search, tag filter, sorting, details pane
+- [x] C. Review UI: keys 0–5, space/enter = show; counters; learn-ahead prompt; media
+- [x] D. Browse (read-only): paged table, search, tag filter, sorting, details pane,
+      deep link `#/cards/<id>`
 - [ ] E. Statistics: schedule (next 7/30/365 days), grades, easiness histogram, cards learned and
       added per day, retention score per day. Hand-written SVG charts (read the dataviz skill first)
 - [ ] F. Register in `..\personal-app-hub\apps.toml` as `[apps.wnemosyne]`

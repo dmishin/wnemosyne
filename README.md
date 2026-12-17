@@ -1,0 +1,30 @@
+# wnemosyne
+
+A web front end for a Mnemosyne 2.x database: review cards, browse them read-only and (soon) see
+statistics. It uses the SM2 scheduler, ported from Mnemosyne 2.9, so the web app and the desktop app
+schedule cards the same way.
+
+## Run
+
+```
+python app.py          # http://localhost:8080/
+python -m pytest -q    # tests
+```
+
+The only dependency is Flask (and pytest for the tests).
+
+On the first run the app creates `data/settings.json`. It copies `source_db` (by default
+`C:/Users/dim/Prog/mnemosyne-2.9/mnemosyne.db`), together with its `_media` folder, to
+`data/mnemosyne.db`, and from then on works on that copy. To use another database, edit `db_path`
+or `source_db` in the settings and restart. Do not point the app at a database that the desktop
+Mnemosyne has open.
+
+Under personal-app-hub, the data folder is `APP_DATA_DIR`. See [CLAUDE.md](CLAUDE.md) for the
+design, scope and plan.
+
+## Keys (review)
+
+| Key | Action |
+|---|---|
+| Space / Enter | Show answer (or start learning ahead when nothing is due) |
+| 0 – 5 | Grade |

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mnemosyne</title>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 256x256">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml" sizes="any">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand"><img src="/static/icon.svg" alt="">Mnemosyne</span>
+    <nav>
+      <a href="#/review" data-route="review">Review</a>
+      <a href="#/cards" data-route="cards">Cards</a>
+      <a href="#/stats" data-route="stats">Statistics</a>
+    </nav>
+    <span id="counters" class="counters" title="Scheduled · Not memorised · Active"></span>
+  </header>
+  <main id="view"></main>
+  <div id="toast" class="toast" hidden></div>
+</body>
+</html>
