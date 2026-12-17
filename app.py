@@ -21,6 +21,7 @@ from wnem.db import Database
 from wnem.review import ReviewController, StaleCard
 from wnem.scheduler import DAY, SM2Scheduler
 from wnem.settings import Settings
+from wnem.stats import Stats
 
 # The Windows registry often maps .js to text/plain; browsers then refuse ES modules.
 mimetypes.add_type("text/javascript", ".js")
@@ -291,6 +292,19 @@ def tags():
             left join tags_for_card on tags._id = tags_for_card._tag_id
             where tags.name != '__UNTAGGED__' group by tags._id order by tags.name""").fetchall()
     return jsonify([{"name": n, "count": c} for n, c in rows])
+
+
+# Statistics.
+
+@app.get("/api/stats")
+def statistics():
+    days = int(request.args.get("days", 30))
+    if days not in (7, 30, 90, 180, 365):
+        abort(400)
+    cards = request.args.get("cards", "all")
+    with _lock:
+        s = state()
+        return jsonify(Stats(s["db"], s["scheduler"]).all(days, cards))
 
 
 # Activating cards and saved sets.

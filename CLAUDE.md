@@ -110,7 +110,11 @@ API:
   if it is still active.
 - `POST /api/activation/sets {name, data}` (adds, or updates the set with that name),
   `POST /api/activation/sets/<_id> {name}` (renames), `POST /api/activation/sets/<_id>/delete`.
-- `GET /api/stats/<name>`: one of `schedule`, `grades`, `easiness`, `learned`, `added` or `retention`.
+- `GET /api/stats?days=<7|30|90|180|365>&cards=<all|active|tag:name>`: all statistics in one
+  response: summary counters; per-day series for the last `days` days (index 0 = `days` ago,
+  last = today): `scheduled_past`, `reviews`, `added`, `learned`, `retention`; `scheduled_future`
+  for the next `days` days; `grades` (-1..5) and `easiness` (24 bins from 1.3) for the `cards` filter
+  (a tag includes its subtags).
 - `GET /media/<path>`: a file from the `<db>_media` folder.
 
 ## Hub contract (from APP_GUIDE.md)
@@ -152,8 +156,9 @@ API:
       screen (shortcut E = edit, A = add), delete with confirmation, deep link `#/cards/<id>/edit`
 - [x] H. Activate cards page (`#/activate`) with saved sets: click a set to load it, double-click
       to load and apply; changing anything unloads the set (as in Mnemosyne)
-- [ ] E. Statistics: schedule (next 7/30/365 days), grades, easiness histogram, cards learned and
-      added per day, retention score per day. Hand-written SVG charts (read the dataviz skill first)
+- [x] E. Statistics (`#/stats`): KPI tiles; schedule (past as recorded + next N days), reviews,
+      retention, cards learned and added per day over 7–365 days; grades and easiness for all /
+      active / a tag. Hand-written SVG charts with hover tooltips and a table view per chart
 - [x] F. Registered in `..\personal-app-hub\apps.toml` as `[apps.wnemosyne]`. Under the hub the data
       is in `..\personal-app-hub\data\wnemosyne`.
 
