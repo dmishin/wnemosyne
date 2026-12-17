@@ -85,7 +85,8 @@ API:
 - `ready_path = "/health"`. Answer quickly: the database is opened lazily.
 - GET must not change anything important, because the hub retries GET once.
 - `IdleExit(600)`. The app may be killed at any time, so there is no reliance on exit handlers.
-- The hub serves only the icons itself (`static_dir`, with `static_paths` listing the exact icon files).
+- The hub serves only the icons itself: `static_dir` is the repo root, and `static_paths` lists the exact
+  files (`/static/favicon.ico`, `/static/icon.svg`, …), because an exact path maps to `static_dir` + path.
   It does not serve `/static/*`: on this machine the Windows registry maps `.js` to `text/plain`, the
   hub's aiohttp `FileResponse` sends that type, and browsers refuse ES modules sent as `text/plain`.
   The app itself fixes the types with `mimetypes.add_type` in app.py.
@@ -113,7 +114,8 @@ API:
       deep link `#/cards/<id>`
 - [ ] E. Statistics: schedule (next 7/30/365 days), grades, easiness histogram, cards learned and
       added per day, retention score per day. Hand-written SVG charts (read the dataviz skill first)
-- [ ] F. Register in `..\personal-app-hub\apps.toml` as `[apps.wnemosyne]`
+- [x] F. Registered in `..\personal-app-hub\apps.toml` as `[apps.wnemosyne]`. Under the hub the data
+      is in `..\personal-app-hub\data\wnemosyne`.
 
 ### Verification
 - `python -m pytest -q` passes.
