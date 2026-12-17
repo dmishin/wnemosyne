@@ -2,9 +2,10 @@
 import { mountReview } from "./review.js";
 import { mountCards } from "./cards.js";
 import { mountStats } from "./stats.js";
+import { mountActivate } from "./activate.js";
 import { openEditor } from "./editor.js";
 
-const routes = { review: mountReview, cards: mountCards, stats: mountStats };
+const routes = { review: mountReview, cards: mountCards, activate: mountActivate, stats: mountStats };
 let unmount = null;
 
 function route() {

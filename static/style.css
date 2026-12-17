@@ -180,3 +180,36 @@ dialog.editor textarea:focus, dialog.editor input:focus, dialog.editor select:fo
   dialog.editor label { grid-template-columns: 1fr; gap: .2rem; }
   #add-cards { padding: .35em .6em; }
 }
+
+/* Activate cards */
+.activate { flex: 1; min-height: 0; display: grid; grid-template-columns: 16rem 1fr 1fr;
+  grid-template-rows: 1fr auto; }
+.activate section { min-height: 0; overflow: auto; padding: .8rem 1rem; border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: .5rem; }
+.activate section:last-of-type { border-right: 0; }
+.activate h3 { margin: 0; font-size: .8rem; color: var(--muted); text-transform: uppercase;
+  letter-spacing: .06em; font-weight: 600; }
+.activate footer { grid-column: 1 / -1; display: flex; gap: .5rem; align-items: center;
+  padding: .7rem 1rem; border-top: 1px solid var(--line); background: var(--panel); }
+.activate .summary { font-variant-numeric: tabular-nums; }
+.activate .summary.error { color: var(--g0); }
+.muted { color: var(--muted); font-size: .9rem; }
+.tree ul { list-style: none; margin: 0; padding-left: 1.3rem; }
+.tree > ul { padding-left: 0; }
+.tree li { margin: .1rem 0; }
+.tree label { display: inline-flex; gap: .45rem; align-items: center; cursor: pointer; padding: .1rem 0; }
+.tree input[type=checkbox] { width: 1rem; height: 1rem; accent-color: var(--accent); }
+.sets ul { list-style: none; margin: 0; padding: 0; }
+.sets li { display: flex; align-items: center; gap: .4rem; padding: .35rem .5rem; border-radius: 6px;
+  cursor: pointer; user-select: none; }
+.sets li:hover { background: var(--bg); }
+.sets li.selected { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
+.sets li small { color: var(--accent); font-size: .75rem; }
+.sets li .link { visibility: hidden; }
+.sets li:hover .link, .sets li.selected .link { visibility: visible; }
+.set-buttons { margin-top: auto; }
+@media (max-width: 900px) {
+  .activate { grid-template-columns: 1fr; grid-template-rows: none; overflow: auto; }
+  .activate section { border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+  .activate footer { position: sticky; bottom: 0; }
+}

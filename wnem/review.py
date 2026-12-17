@@ -113,6 +113,21 @@ class ReviewController:
             if card is not None and not card.active:
                 self.scheduler.remove_from_queue_if_present(card)
 
+    def reset_but_try_to_keep_current_card(self):
+        """After activating cards: rebuild the queue, keep the current card if possible."""
+        previous_state = self.state
+        previous = self.db.card(self.card._id) if self.card is not None else None
+        sch = self.scheduler
+        sch.reset()
+        sch.rebuild_queue()
+        self.reload_counters()
+        if previous is None or not previous.active or not sch.is_in_queue(previous):
+            self.show_new_question()
+        else:
+            sch.remove_from_queue_if_present(previous)
+            self.card = previous
+            self.state = previous_state
+
     def cards_deleted(self, card_ids):
         for _id in card_ids:
             self.scheduler.remove_from_queue_if_present(_Ref(_id))

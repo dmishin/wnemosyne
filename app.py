@@ -15,6 +15,7 @@ from flask import Flask, abort, jsonify, request, send_from_directory
 from broker_client import IdleExit, bind_address
 from wnem import render
 from wnem.cardtypes import BUILTIN, editable_type
+from wnem.activation import Activation, from_json
 from wnem.edit import Duplicates, EditError, Editor
 from wnem.db import Database
 from wnem.review import ReviewController, StaleCard
@@ -58,6 +59,8 @@ def api_error(e):
     from werkzeug.exceptions import HTTPException
     if isinstance(e, HTTPException):
         return e
+    if isinstance(e, EditError):
+        return jsonify(error=str(e)), 400
     app.logger.exception("request failed")
     return jsonify(error=f"{type(e).__name__}: {e}"), 500
 
@@ -222,13 +225,13 @@ def parse_tags(value):
     return [t for t in str(value or "").split(",")]
 
 
-def modify(action):
+def modify(action, cls=Editor):
     """Run action(editor, state) in one transaction; commit or roll back."""
     with _lock:
         s = state()
         db = s["db"]
         try:
-            result = action(Editor(db), s)
+            result = action(cls(db), s)
             db.commit()
         except Duplicates as e:
             db.con.rollback()
@@ -288,6 +291,62 @@ def tags():
             left join tags_for_card on tags._id = tags_for_card._tag_id
             where tags.name != '__UNTAGGED__' group by tags._id order by tags.name""").fetchall()
     return jsonify([{"name": n, "count": c} for n, c in rows])
+
+
+# Activating cards and saved sets.
+
+@app.get("/api/activation")
+def activation_state():
+    with _lock:
+        return jsonify(Activation(state()["db"]).state())
+
+
+@app.post("/api/activation/count")
+def activation_count():
+    body = request.get_json(force=True)
+    with _lock:
+        act = Activation(state()["db"])
+        data = from_json(body)
+        return jsonify(count=act.count(data), empty=act.is_empty(data))
+
+
+@app.post("/api/activation/apply")
+def activation_apply():
+    body = request.get_json(force=True)
+
+    def action(act, s):
+        act.apply(from_json(body.get("data") or {}), str(body.get("name") or ""))
+        s["rc"].reset_but_try_to_keep_current_card()
+        return act.state()
+    return modify(action, Activation)
+
+
+@app.post("/api/activation/sets")
+def activation_save_set():
+    body = request.get_json(force=True)
+
+    def action(act, s):
+        act.save_set(str(body.get("name") or ""), from_json(body.get("data") or {}))
+        return act.state()
+    return modify(action, Activation)
+
+
+@app.post("/api/activation/sets/<int:set_id>")
+def activation_rename_set(set_id):
+    body = request.get_json(force=True)
+
+    def action(act, s):
+        act.rename_set(set_id, str(body.get("name") or ""))
+        return act.state()
+    return modify(action, Activation)
+
+
+@app.post("/api/activation/sets/<int:set_id>/delete")
+def activation_delete_set(set_id):
+    def action(act, s):
+        act.delete_set(set_id)
+        return act.state()
+    return modify(action, Activation)
 
 
 @app.get("/media/<path:path>")
