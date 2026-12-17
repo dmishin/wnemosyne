@@ -11,14 +11,23 @@
   --toolbar-h: 2.9rem;
   --series-1: #257de0; --series-muted: #b4b8be;
   --shadow: 0 1px 2px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.04);
-  color-scheme: light dark;
+  color-scheme: light;
+}
+/* Dark theme: the system's, unless the night switch chose light (html[data-theme]). */
+:root[data-theme="dark"] {
+  --bg: #17191c; --panel: #202328; --text: #e6e6e3; --muted: #9aa0a8; --line: #33373d;
+  --accent: #6c9fd6; --accent-text: #0f1215;
+  --series-1: #338ced; --series-muted: #555b63;
+  --shadow: 0 1px 2px rgba(0,0,0,.4);
+  color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #17191c; --panel: #202328; --text: #e6e6e3; --muted: #9aa0a8; --line: #33373d;
     --accent: #6c9fd6; --accent-text: #0f1215;
     --series-1: #338ced; --series-muted: #555b63;
     --shadow: 0 1px 2px rgba(0,0,0,.4);
+    color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
@@ -60,6 +69,9 @@ nav a:hover { color: var(--text); }
 nav a.active { color: var(--text); background: var(--bg); font-weight: 600; }
 .counters { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 #add-cards { white-space: nowrap; }
+#theme { padding: .3em .45em; line-height: 0; color: var(--muted); }
+#theme:hover { color: var(--text); }
+#theme svg { width: 1.05rem; height: 1.05rem; }
 .counters b { color: var(--text); font-weight: 600; }
 
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; }

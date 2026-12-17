@@ -8,6 +8,7 @@
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml" sizes="any">
   <link rel="manifest" href="/static/manifest.json">
   <link rel="stylesheet" href="/static/style.css">
+  <script>/* night switch, before first paint */ try { const t = localStorage.getItem("wnem-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
@@ -22,6 +23,7 @@
     </nav>
     <span id="counters" class="counters" title="Scheduled · Not memorised · Active"></span>
     <button id="add-cards" class="primary" title="Add cards (A)">+ Add cards</button>
+    <button id="theme" title="Night mode"></button>
     <button id="quit" title="Quit the app (Ctrl+Q)">Quit</button>
   </header>
   <main id="view"></main>
