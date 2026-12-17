@@ -65,6 +65,9 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
       const keep = values();
       type = cardTypes.find((t) => t.id === id);
       drawFields(keep);
+      // As in Mnemosyne, the type is remembered when chosen, the tags only when cards are added.
+      const stored = JSON.parse(localStorage.getItem("wnem-add") || "{}");
+      localStorage.setItem("wnem-add", JSON.stringify({ ...stored, type: id }));
     }, "Card type");
   if (mode === "edit") typeSelect.classList.add("fixed");
   const message = el("div", { class: "editor-msg" });
