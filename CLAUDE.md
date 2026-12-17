@@ -9,12 +9,16 @@ personal-app-hub (`..\personal-app-hub\APP_GUIDE.md`).
 In scope:
 - **Scheduling:** a faithful port of the SM2 scheduler, so the web app and the desktop app agree.
 - **Learning:** the review screen with question, show answer, grades 0–5, counters and learn ahead.
-- **Viewing cards:** a read-only browser with search, tag filter, sorting and card details.
+- **Viewing cards:** a browser with search, tag filter, sorting and card details.
+- **Adding, editing and deleting cards** of the built-in types 1 (front-to-back), 2 (both ways) and
+  3 (vocabulary), with tags. This includes the initial grade on add, a duplicate warning, and edit
+  and delete from both the browser and the review screen.
 - **Viewing statistics:** schedule, grades, easiness, cards learned and retention.
 
-Out of scope: adding, editing or deleting cards; card types; activating cards (the existing `cards.active`
-is used as is); import and export; sync; plugins; science logs; LaTeX; the pronouncer; configuration
-dialogs. Only Mnemosyne features that the UI above needs are ported.
+Out of scope: card type management and changing a card's type; cloze and user-defined card types
+(they are shown, but cannot be added or edited); uploading media; the activation UI (the stored
+criterion is applied, but not edited); import and export; sync; plugins; science logs; LaTeX; the
+pronouncer; configuration dialogs. Only Mnemosyne features that the UI above needs are ported.
 
 ## Reference sources (C:\Users\dim\Prog\mnemosyne-2.9\)
 
@@ -26,6 +30,8 @@ dialogs. Only Mnemosyne features that the UI above needs are ported.
 | Counts, statistics | `libmnemosyne/databases/SQLite_statistics.py`, `libmnemosyne/statistics_pages/*` |
 | Log rows | `libmnemosyne/databases/SQLite_logging.py`, `openSM2sync/log_entry.py` (EventTypes) |
 | Card types | `libmnemosyne/card_types/front_to_back.py` (1), `both_ways.py` (2), `vocabulary.py` (3) |
+| Add / edit / delete | `libmnemosyne/controllers/default_controller.py` (`create_new_cards`, `edit_card_and_sisters`, `delete_facts_and_their_cards`), `databases/SQLite.py` (`add_fact`, `add_card`, `update_card`, `delete_card`, tags, `duplicates_for_fact`) |
+| Activation on add/edit | `libmnemosyne/criteria/default_criterion.py` (`apply_to_card`), `SQLite.py` `add_tag`, `delete_tag` |
 | Rendering | `libmnemosyne/renderers/html_css.py`, `filters/escape_to_html.py`, `filters/expand_paths.py` |
 | Config defaults | `libmnemosyne/configuration.py` |
 | Old web UI (behaviour only) | `mnemosyne/web_server/web_server.py`, `review_wdgt.py` |
@@ -42,10 +48,21 @@ which 1989 are active, and uses only card types 1 and 2.
   `3.1` f→p_1,m_1,n and `3.2` m_1→f,p_1,n.
 - `next_rep` is stored as midnight UTC of the due date. Use `adjusted_now()` (local time zone and
   `day_starts_at`) only when querying.
-- Log event types: REPETITION=9, LOADED_DATABASE=4, SAVED_DATABASE=5, ADDED_CARD=6,
-  WARNED_TOO_MANY_CARDS=29. A repetition row writes the card's state *after* grading, with
-  `object_id = cards.id` (the text id, not `_id`).
-- **Never change the schema.** Only the cards' repetition columns are written, plus new `log` rows.
+- Log event types: LOADED_DATABASE=4, SAVED_DATABASE=5, ADDED_CARD=6, EDITED_CARD=7, DELETED_CARD=8,
+  REPETITION=9, ADDED_TAG=10, DELETED_TAG=12, ADDED_FACT=16, EDITED_FACT=17, DELETED_FACT=18,
+  EDITED_CRITERION=26, WARNED_TOO_MANY_CARDS=29. A repetition row writes the card's state *after*
+  grading. Every row has `object_id` = the object's text `id`, not `_id`.
+- Ids of new facts, cards and tags come from `rand_uuid()`: 22 characters from Mnemosyne's
+  62-character alphabet.
+- Every card has at least one tag (`__UNTAGGED__` if none). `cards.tags` is the sorted tag string
+  without `__UNTAGGED__`. `cards.question` and `cards.answer` are the plain-text render: the fact
+  values of the view's keys joined with `\n`. Both must be regenerated on every add or edit.
+- Criterion `_id=1` (`__DEFAULT__`) is the current activation, stored as
+  `repr((deactivated {(card_type_id, fact_view_id)}, active {tag _id}, forbidden {tag _id}))`. New and
+  edited cards get `active` from it. A new tag is added to the active set of every criterion, unless
+  a parent tag is inactive (then it is deactivated, or forbidden where forbidden tags are used). A
+  deleted tag is removed from all criteria. Each criterion change is logged as EDITED_CRITERION.
+- **Never change the schema.** Write only what Mnemosyne itself writes for these operations.
 - **Commit after every grade**, because the hub can kill the app at any moment.
 - **Never open a database the desktop Mnemosyne has open.** By default the app works on its own copy in
   `APP_DATA_DIR`.
@@ -60,8 +77,10 @@ wnem/db.py          sqlite3 access: Card dataclass, queue queries, counters, upd
 wnem/scheduler.py   SM2 port; queue kept in memory (rebuilt after restart, as Mnemosyne does on load)
 wnem/review.py      review controller: state EMPTY / SELECT SHOW / SELECT GRADE / SELECT AHEAD, counters
 wnem/render.py      question/answer HTML from data_for_fact + fact views; newline→<br>; media src → /media/
+wnem/cardtypes.py   built-in card types: fields, fact views, required and unique keys
+wnem/edit.py        add / edit / delete facts and cards, tags, criterion; the review controller is notified
 wnem/stats.py       statistics as JSON series
-static/             index.html + ES modules (app.js router, util.js, review.js, cards.js, stats.js),
+static/             index.html + ES modules (app.js router, util.js, review.js, cards.js, editor.js, stats.js),
                     style.css, icons (made by tools/make_icons.py), manifest.json
 tests/              pytest; fixtures use a temp copy of a small generated DB (and the sample DB if present)
 ```
@@ -75,6 +94,11 @@ API:
 - `GET /api/cards?q=&tag=&sort=&desc=&offset=&limit=`: a list built from the pregenerated columns.
 - `GET /api/cards/<_id>`: the rendered card plus its scheduling fields.
 - `GET /api/tags`
+- `GET /api/card_types`: the editable types with their fields.
+- `POST /api/cards {card_type_id, fields, tags, grade, force}`: add cards. Returns 409 with the
+  duplicates unless `force` is set.
+- `POST /api/cards/<_id> {fields, tags}`: edit the card's fact; tags apply to all sister cards.
+- `POST /api/cards/<_id>/delete`: delete the fact and all its sister cards.
 - `GET /api/stats/<name>`: one of `schedule`, `grades`, `easiness`, `learned`, `added` or `retention`.
 - `GET /media/<path>`: a file from the `<db>_media` folder.
 
@@ -112,6 +136,9 @@ API:
 - [x] C. Review UI: keys 0–5, space/enter = show; counters; learn-ahead prompt; media
 - [x] D. Browse (read-only): paged table, search, tag filter, sorting, details pane,
       deep link `#/cards/<id>`
+- [x] G. Add / edit / delete: cardtypes.py, edit.py with tests (log rows, ids, pregenerated columns,
+      tags + criterion, duplicates, queue update), API, editor dialog in the browser and the review
+      screen (shortcut E = edit, A = add), delete with confirmation, deep link `#/cards/<id>/edit`
 - [ ] E. Statistics: schedule (next 7/30/365 days), grades, easiness histogram, cards learned and
       added per day, retention score per day. Hand-written SVG charts (read the dataviz skill first)
 - [x] F. Registered in `..\personal-app-hub\apps.toml` as `[apps.wnemosyne]`. Under the hub the data

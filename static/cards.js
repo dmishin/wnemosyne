@@ -1,5 +1,6 @@
-// Read-only card browser: search, tag filter, sortable table, details pane.
+// Card browser: search, tag filter, sortable table, details pane with edit and delete.
 import { api, dueDate, el, localDate, setCounters } from "./util.js";
+import { deleteCard, openEditor } from "./editor.js";
 
 const PAGE = 100;
 const COLUMNS = [
@@ -83,7 +84,11 @@ export function mountCards(view) {
     const prop = (k, v) => [el("dt", {}, k), el("dd", {}, v == null ? "" : String(v))];
     detail.classList.add("open");
     detail.replaceChildren(
-      el("button", { onclick: () => detail.classList.remove("open"), class: "close-detail" }, "Close"),
+      el("div", { class: "detail-tools" },
+        c.edit_type ? el("button", { onclick: () => openEditor({ mode: "edit", cardId: id }) }, "Edit") : null,
+        el("button", { class: "danger", onclick: () => deleteCard(id, c.sister_count) }, "Delete"),
+        el("span", { class: "spacer" }),
+        el("button", { onclick: () => detail.classList.remove("open"), class: "close-detail" }, "Close")),
       el("div", { class: "label" }, "Question"),
       el("div", { class: "qa question", html: c.question || "&nbsp;" }),
       el("div", { class: "label" }, "Answer"),
@@ -109,8 +114,26 @@ export function mountCards(view) {
         : el("div", { class: "placeholder" }, "No repetitions yet"));
   }
 
+  const onChanged = (e) => {
+    loadTags();
+    load();
+    const d = e.detail || {};
+    if (st.selected && (d.deleted || []).includes(st.selected)) {
+      st.selected = null;
+      detail.replaceChildren(el("div", { class: "placeholder" }, "Select a card"));
+    } else if (st.selected) {
+      showDetail(st.selected);
+    }
+  };
+  window.addEventListener("cards-changed", onChanged);
+
   loadTags();
   load();
-  const deep = location.hash.match(/^#\/cards\/(\d+)/);
-  if (deep) { st.selected = Number(deep[1]); showDetail(st.selected); }
+  const deep = location.hash.match(/^#\/cards\/(\d+)(\/edit)?/);
+  if (deep) {
+    st.selected = Number(deep[1]);
+    showDetail(st.selected);
+    if (deep[2]) openEditor({ mode: "edit", cardId: st.selected });
+  }
+  return () => window.removeEventListener("cards-changed", onChanged);
 }

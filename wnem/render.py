@@ -9,19 +9,14 @@ import ast
 import html
 import re
 
-# fact_view_id -> (question keys, answer keys)
-BUILTIN_VIEWS = {
-    "1.1": (["f"], ["b"]),
-    "2.1": (["f"], ["b"]),
-    "2.2": (["b"], ["f"]),
-    "3.1": (["f"], ["p_1", "m_1", "n"]),
-    "3.2": (["m_1"], ["f", "p_1", "n"]),
-}
+from .cardtypes import VIEWS
 
 
 def fact_view_keys(db, fact_view_id):
-    if fact_view_id in BUILTIN_VIEWS:
-        return BUILTIN_VIEWS[fact_view_id]
+    """(question keys, answer keys) of a fact view, or None if unknown."""
+    if fact_view_id in VIEWS:
+        v = VIEWS[fact_view_id]
+        return list(v.q_keys), list(v.a_keys)
     # Cloned card types ('1::mine') reuse the parent's fact view ids. User-defined
     # M-sided types store their views in the fact_views table.
     row = db.con.execute("select q_fact_keys, a_fact_keys from fact_views where id=?",

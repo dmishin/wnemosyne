@@ -1,5 +1,6 @@
 // Review screen: question, show answer, grades 0-5.
 import { api, el, setCounters, toast } from "./util.js";
+import { deleteCard, openEditor } from "./editor.js";
 
 // Tooltips from libmnemosyne/review_controllers/SM2_controller.py.
 const TIPS = {
@@ -73,8 +74,12 @@ export function mountReview(view) {
     const tagText = c.tags && c.tags !== "__UNTAGGED__" ? c.tags : "";
     const hint = data.last_interval_days != null
       ? `Previous card returns in ${data.last_interval_days} day(s).` : "";
+    const tools = el("div", { class: "card-tools" },
+      el("button", { class: "link", onclick: () => openEditor({ mode: "edit", cardId: c.id }) },
+        "Edit ", el("kbd", {}, "E")),
+      el("button", { class: "link", onclick: () => deleteCard(c.id, c.sister_count) }, "Delete"));
     root.replaceChildren(
-      el("div", { class: "label" }, "Question", data.learning_ahead ? " · learning ahead" : ""),
+      el("div", { class: "label" }, "Question", data.learning_ahead ? " · learning ahead" : "", tools),
       el("div", { class: "qa question", html: c.question || "&nbsp;" }),
       el("div", { class: "label" }, "Answer"),
       el("div", { class: "qa answer" + (answered ? "" : " hidden"),
@@ -86,8 +91,14 @@ export function mountReview(view) {
 
   function onKey(e) {
     if (!data || busy || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (document.querySelector("dialog[open]")) return;
     if (e.target.closest("input, textarea, select")) return;
     const s = data.state;
+    if (e.key === "e" && data.card) {
+      e.preventDefault();
+      openEditor({ mode: "edit", cardId: data.card.id });
+      return;
+    }
     if ((e.key === " " || e.key === "Enter") && (s === "SELECT SHOW" || s === "SELECT AHEAD")) {
       e.preventDefault();
       show();
@@ -97,11 +108,16 @@ export function mountReview(view) {
     }
   }
   document.addEventListener("keydown", onKey);
+  const onChanged = () => api("/api/review").then((d) => { data = d; draw(); }).catch((e) => toast(e.message));
+  window.addEventListener("cards-changed", onChanged);
 
   api("/api/review").then((d) => { data = d; draw(); }).catch((e) => {
     root.replaceChildren(el("div", { class: "empty" }, el("h2", {}, "Cannot open the database"),
       el("p", {}, e.message)));
   });
 
-  return () => document.removeEventListener("keydown", onKey);
+  return () => {
+    document.removeEventListener("keydown", onKey);
+    window.removeEventListener("cards-changed", onChanged);
+  };
 }

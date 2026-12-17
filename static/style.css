@@ -56,6 +56,7 @@ nav a {
 nav a:hover { color: var(--text); }
 nav a.active { color: var(--text); background: var(--bg); font-weight: 600; }
 .counters { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+#add-cards { white-space: nowrap; }
 .counters b { color: var(--text); font-weight: 600; }
 
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -148,3 +149,34 @@ table.history th { color: var(--muted); font-weight: 600; }
 }
 .close-detail { display: none; align-self: flex-end; }
 @media (max-width: 1000px) { .detail.open .close-detail { display: inline-block; } }
+
+/* Editing */
+button.link { border: 0; background: none; padding: 0 .2rem; color: var(--muted); font-size: .8rem;
+  text-transform: none; letter-spacing: 0; }
+button.link:hover { color: var(--accent); }
+button.danger { color: var(--g0); }
+button.danger:hover { border-color: var(--g0); }
+.label { display: flex; align-items: baseline; gap: .5rem; }
+.card-tools { margin-left: auto; display: flex; gap: .6rem; }
+.detail-tools { display: flex; gap: .5rem; }
+.spacer { flex: 1; }
+dialog.editor {
+  width: min(40rem, 94vw); border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); color: var(--text); padding: 1.2rem 1.4rem; box-shadow: var(--shadow);
+}
+dialog.editor::backdrop { background: rgba(0,0,0,.35); }
+dialog.editor h2 { margin: 0 0 1rem; font-size: 1.2rem; }
+dialog.editor label { display: grid; grid-template-columns: 9rem 1fr; gap: .8rem; align-items: start;
+  margin-bottom: .7rem; }
+dialog.editor label > span { color: var(--muted); padding-top: .4rem; font-size: .9rem; }
+dialog.editor textarea { font: inherit; font-size: 1.05rem; color: inherit; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: .45em .6em; resize: vertical; width: 100%; }
+dialog.editor input, dialog.editor select { width: 100%; }
+dialog.editor textarea:focus, dialog.editor input:focus, dialog.editor select:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); outline-offset: 0; }
+.editor-msg { color: var(--g0); min-height: 1.3em; margin: .2rem 0 .6rem; }
+.editor-buttons { display: flex; gap: .5rem; align-items: center; }
+@media (max-width: 600px) {
+  dialog.editor label { grid-template-columns: 1fr; gap: .2rem; }
+  #add-cards { padding: .35em .6em; }
+}

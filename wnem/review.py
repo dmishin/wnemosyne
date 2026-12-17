@@ -89,3 +89,39 @@ class ReviewController:
             raise
         self.reload_counters()
         return card_to_grade
+
+    # Notifications after cards were added, edited or deleted (default_controller).
+
+    def cards_added(self):
+        self.reload_counters()
+        if self.learning_ahead or self.state in (EMPTY, SELECT_AHEAD):
+            self.scheduler.reset()
+            self.learning_ahead = False
+            self.show_new_question()
+
+    def cards_edited(self, card_ids):
+        self.reload_counters()
+        if self.card is not None and self.card._id in card_ids:
+            state = self.state
+            self.card = self.db.card(self.card._id)
+            if not self.card.active:
+                self.show_new_question()
+            else:
+                self.state = state
+        for _id in card_ids:   # A card may have been deactivated by a tag change.
+            card = self.db.card(_id)
+            if card is not None and not card.active:
+                self.scheduler.remove_from_queue_if_present(card)
+
+    def cards_deleted(self, card_ids):
+        for _id in card_ids:
+            self.scheduler.remove_from_queue_if_present(_Ref(_id))
+        self.reload_counters()
+        if self.card is not None and self.card._id in card_ids:
+            self.card = None
+            self.show_new_question()
+
+
+class _Ref:
+    def __init__(self, _id):
+        self._id = _id

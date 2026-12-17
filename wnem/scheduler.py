@@ -73,6 +73,24 @@ class SM2Scheduler:
         self.new_only = new_only
         self.stage = 3 if new_only else 1
 
+    def set_initial_grade(self, cards, grade):
+        """Initial grading of new sister cards, on different days (set_initial_grade).
+        Logs a repetition per card; the caller writes the cards."""
+        new_interval = self.calculate_initial_interval(grade)
+        new_interval += self.calculate_interval_noise(new_interval)
+        last_rep = int(self.clock())
+        next_rep = self.midnight_UTC(last_rep + new_interval)
+        for card in cards:
+            card.grade = grade
+            card.easiness = 2.5
+            card.acq_reps = 1
+            card.acq_reps_since_lapse = 1
+            card.last_rep = last_rep
+            card.next_rep = next_rep
+            next_rep += DAY
+            self.db.log_repetition(last_rep, card, scheduled_interval=0, actual_interval=0,
+                                   thinking_time=0)
+
     def calculate_initial_interval(self, grade):
         return (0, 0, 1 * DAY, 3 * DAY, 4 * DAY, 7 * DAY)[grade]
 

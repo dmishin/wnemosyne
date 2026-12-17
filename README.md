@@ -1,7 +1,7 @@
 # wnemosyne
 
-A web front end for a Mnemosyne 2.x database: review cards, browse them read-only and (soon) see
-statistics. It uses the SM2 scheduler, ported from Mnemosyne 2.9, so the web app and the desktop app
+A web front end for a Mnemosyne 2.x database: review cards; browse, add, edit and delete them; and
+(soon) see statistics. It uses the SM2 scheduler, ported from Mnemosyne 2.9, so the web app and the desktop app
 schedule cards the same way.
 
 ## Run
@@ -28,3 +28,6 @@ design, scope and plan.
 |---|---|
 | Space / Enter | Show answer (or start learning ahead when nothing is due) |
 | 0 – 5 | Grade |
+| E | Edit the current card |
+| A | Add cards (anywhere) |
+| Ctrl+Enter | Save in the add/edit dialog |

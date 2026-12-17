@@ -14,6 +14,8 @@ from flask import Flask, abort, jsonify, request, send_from_directory
 
 from broker_client import IdleExit, bind_address
 from wnem import render
+from wnem.cardtypes import BUILTIN, editable_type
+from wnem.edit import Duplicates, EditError, Editor
 from wnem.db import Database
 from wnem.review import ReviewController, StaleCard
 from wnem.scheduler import DAY, SM2Scheduler
@@ -86,6 +88,8 @@ def review_json():
         card = {"id": rc.card._id, "question": r["question"],
                 "answer": r["answer"] if rc.state == "SELECT GRADE" else None,
                 "tags": rc.card.tags, "grade": rc.card.grade,
+                "sister_count": db.con.execute("select count() from cards where _fact_id=?",
+                                               (rc.card._fact_id,)).fetchone()[0],
                 "fact_view_id": rc.card.fact_view_id}
     scheduled, non_memorised, active = rc.counters()
     messages, sch.messages[:] = list(sch.messages), []
@@ -199,7 +203,81 @@ def card_detail(card_id):
                                        "actual_interval", "thinking_time", "next_rep"], h))
                              for h in history]
         result["adjusted_now"] = s["scheduler"].adjusted_now()
+        ct = editable_type(card.card_type_id)
+        result["edit_type"] = ct.to_dict() if ct else None
+        result["fields"] = db.fact_data(card._fact_id)
+        result["tag_names"] = [n for (n,) in db.con.execute(
+            """select name from tags join tags_for_card on tags._id = tags_for_card._tag_id
+            where _card_id=? and name != '__UNTAGGED__' order by name""", (card_id,))]
+        result["sister_count"] = db.con.execute(
+            "select count() from cards where _fact_id=?", (card._fact_id,)).fetchone()[0]
     return jsonify(result)
+
+
+# Adding, editing and deleting.
+
+def parse_tags(value):
+    if isinstance(value, list):
+        return [str(t) for t in value]
+    return [t for t in str(value or "").split(",")]
+
+
+def modify(action):
+    """Run action(editor, state) in one transaction; commit or roll back."""
+    with _lock:
+        s = state()
+        db = s["db"]
+        try:
+            result = action(Editor(db), s)
+            db.commit()
+        except Duplicates as e:
+            db.con.rollback()
+            return jsonify(error=str(e), duplicates=e.facts), 409
+        except EditError as e:
+            db.con.rollback()
+            return jsonify(error=str(e)), 400
+        except Exception:
+            db.con.rollback()
+            raise
+        return jsonify(result)
+
+
+@app.get("/api/card_types")
+def card_types():
+    return jsonify([t.to_dict() for t in BUILTIN.values()])
+
+
+@app.post("/api/cards")
+def card_add():
+    body = request.get_json(force=True)
+
+    def action(ed, s):
+        ids = ed.add(str(body.get("card_type_id")), body.get("fields") or {},
+                     parse_tags(body.get("tags")), int(body.get("grade", -1)),
+                     scheduler=s["scheduler"], force=bool(body.get("force")))
+        s["rc"].cards_added()
+        return {"ids": ids}
+    return modify(action)
+
+
+@app.post("/api/cards/<int:card_id>")
+def card_edit(card_id):
+    body = request.get_json(force=True)
+
+    def action(ed, s):
+        ids = ed.edit(card_id, body.get("fields") or {}, parse_tags(body.get("tags")))
+        s["rc"].cards_edited(ids)
+        return {"ids": ids}
+    return modify(action)
+
+
+@app.post("/api/cards/<int:card_id>/delete")
+def card_delete(card_id):
+    def action(ed, s):
+        ids = ed.delete(card_id)
+        s["rc"].cards_deleted(ids)
+        return {"ids": ids}
+    return modify(action)
 
 
 @app.get("/api/tags")
