@@ -46,17 +46,6 @@ def test_retention_and_learned(builder):
     assert st.summary(1)["retention"] == 50.0 and st.summary(1)["reviews_today"] == 3
 
 
-def test_scheduled_past_takes_min_over_machines_max_per_machine(builder):
-    db, ed, _ = setup(builder, active={"UNTAGGED"})
-    st = stats_for(db)
-    t = local(2026, 6, 9, 10)
-    add_log(db, ev.LOADED_DATABASE, t, object_id="pc", acq_reps=40)
-    add_log(db, ev.SAVED_DATABASE, t + 60, object_id="pc", acq_reps=30)
-    add_log(db, ev.LOADED_DATABASE, t, object_id="phone", acq_reps=35)
-    add_log(db, ev.LOADED_DATABASE, local(2026, 6, 8, 10), object_id="pc.fut", acq_reps=12)
-    assert st.scheduled_past(2) == [12, 35, 0]
-
-
 def test_grades_easiness_and_tag_subtree(builder):
     db, ed, _ = setup(builder, active={"UNTAGGED"})
     sch = SM2Scheduler(db, dict(CONFIG), clock=Clock(NOW), rng=FakeRng())
@@ -82,7 +71,7 @@ def test_sample_matches_mnemosyne_per_day_queries(tmp_path):
     now = local(2026, 2, 11, 12)
     st = stats_for(db, now)
     days = 90
-    learned, retention, past = st.cards_learned(days), st.retention(days), st.scheduled_past(days)
+    learned, retention = st.cards_learned(days), st.retention(days)
     for k, n in enumerate(range(days, -1, -1)):
         s = st.start_of_day_n_days_ago(n)
         exp_learned = db.con.execute("""select count() from log where ?<=timestamp and
@@ -95,7 +84,7 @@ def test_sample_matches_mnemosyne_per_day_queries(tmp_path):
             and event_type=9 and scheduled_interval!=0 and grade>=2""", (s, s + DAY)
                             ).fetchone()[0]
         assert retention[k] == (round(100.0 * ok / seen, 1) if seen else None), n
-    assert sum(learned) > 0 and any(r is not None for r in retention) and max(past) > 0
+    assert sum(learned) > 0 and any(r is not None for r in retention)
     assert sum(st.grades("active")) == 1989
     assert len(st.scheduled_future(30)) == 31 and st.scheduled_future(1)[0] == st.sch.scheduled_count()
 
@@ -113,4 +102,6 @@ def test_smoothed_retention_and_cumulative_bases(builder):
     # Window of 7 days ending on each day: 5 and 6 days ago see nothing yet.
     assert st.retention_smoothed(5, window=7) == [None, 50.0, 50.0, 50.0, 50.0, 75.0]
     assert st.retention_smoothed(5, window=1) == st.retention(5)
-    assert st.added_before(3) == 1 and st.learned_before(3) == 1
+    assert st.totals_before(3) == (1, 1)
+    a = st.all(7)
+    assert a["retention_smoothed"] == st.retention_smoothed(7) and a["added"] == st.cards_added(7)
