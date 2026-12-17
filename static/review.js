@@ -22,6 +22,9 @@ const TIPS = {
   ],
 };
 
+// The pre-selected grade, as in SM2_controller.update_grades_area: 2 while learning, else 4.
+const defaultGrade = (card) => (card.grade >= 2 ? 4 : 2);
+
 export function mountReview(view) {
   let data = null;
   let busy = false;
@@ -67,10 +70,12 @@ export function mountReview(view) {
     const c = data.card;
     const answered = s === "SELECT GRADE";
     const tips = c.grade >= 2 ? TIPS.ret : TIPS.acq;
+    const def = defaultGrade(c);
     const actions = answered
       ? [0, 1, 2, 3, 4, 5].map((g) => el("button", {
-          class: "grade", style: `--gc: var(--g${g})`, title: tips[g], onclick: () => grade(g),
-        }, el("b", {}, String(g)), el("kbd", {}, String(g))))
+          class: g === def ? "grade default" : "grade", style: `--gc: var(--g${g})`, title: tips[g],
+          onclick: () => grade(g),
+        }, el("b", {}, String(g)), el("kbd", {}, g === def ? `${g} · Space` : String(g))))
       : [el("button", { class: "primary show", onclick: show }, "Show answer ", el("kbd", {}, "Space"))];
     const tagText = c.tags && c.tags !== "__UNTAGGED__" ? c.tags : "";
     const hint = data.last_interval_days != null
@@ -100,6 +105,9 @@ export function mountReview(view) {
     if ((e.key === " " || e.key === "Enter") && (s === "SELECT SHOW" || s === "SELECT AHEAD")) {
       e.preventDefault();
       show();
+    } else if ((e.key === " " || e.key === "Enter") && s === "SELECT GRADE") {
+      e.preventDefault();
+      if (!e.repeat) grade(defaultGrade(data.card));   // a held Space must not grade too
     } else if (s === "SELECT GRADE" && /^[0-5]$/.test(e.key)) {
       e.preventDefault();
       grade(Number(e.key));
