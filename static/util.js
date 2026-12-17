@@ -1,12 +1,20 @@
 // Shared helpers.
+
+/** GET path, or POST body as JSON. Returns the JSON reply. On an HTTP error, throws an
+ * Error with the server's message, and the reply as .data and the code as .status. */
 export async function api(path, body) {
   const opts = body === undefined ? {} : {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   };
   const r = await fetch(path, opts);
   const data = await r.json().catch(() => ({ error: `${r.status} ${r.statusText}` }));
-  if (!r.ok && r.status !== 409) throw new Error(data.error || r.statusText);
+  if (!r.ok) throw Object.assign(new Error(data.error || r.statusText), { status: r.status, data });
   return data;
+}
+
+/** True if a key press belongs to a dialog or a text field, not to page shortcuts. */
+export function isTypingOrDialog(e) {
+  return !!document.querySelector("dialog[open]") || !!e.target.closest?.("input, textarea, select");
 }
 
 export function el(tag, attrs = {}, ...children) {

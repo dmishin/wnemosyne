@@ -2,16 +2,6 @@
 // Port of Mnemosyne's "Activate cards" dialog (pyqt_ui/activate_cards_dlg.py).
 import { api, el, setCounters, toast } from "./util.js";
 
-async function post(path, body) {
-  const r = await fetch(path, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body ?? {}),
-  });
-  const data = await r.json().catch(() => ({ error: `${r.status} ${r.statusText}` }));
-  if (!r.ok) throw new Error(data.error || r.statusText);
-  return data;
-}
-
 // Tag tree as in libmnemosyne/tag_tree.py: '::' separates levels; a tag that also has
 // children becomes an "Untagged" leaf below its own node.
 function buildTagTree(tags) {
@@ -176,7 +166,7 @@ export function mountActivate(view) {
 
   async function updateCount() {
     try {
-      const r = await post("/api/activation/count", criterion());
+      const r = await api("/api/activation/count", criterion());
       const set = st.sets.find((s) => s.id === selectedSet);
       summary.textContent = r.empty ? "This set can never contain any cards."
         : `${r.count} of ${st.card_count} cards will be active (now ${st.active_count})` +
@@ -189,7 +179,7 @@ export function mountActivate(view) {
   async function apply() {
     const set = st.sets.find((s) => s.id === selectedSet);
     try {
-      const state = await post("/api/activation/apply", { data: criterion(), name: set ? set.name : "" });
+      const state = await api("/api/activation/apply", { data: criterion(), name: set ? set.name : "" });
       load(state);
       toast(`${state.active_count} cards active.`);
       window.dispatchEvent(new CustomEvent("cards-changed", { detail: { activated: true, fromActivatePage: true } }));
@@ -203,7 +193,7 @@ export function mountActivate(view) {
     if (st.sets.some((s) => s.name === name) && !confirm(`Update the set “${name}”?`)) return;
     try {
       const data = criterion();
-      st = await post("/api/activation/sets", { name, data });
+      st = await api("/api/activation/sets", { name, data });
       selectedSet = (st.sets.find((s) => s.name === name) || {}).id ?? null;
       draw();
     } catch (e) { toast(e.message); }
@@ -212,13 +202,13 @@ export function mountActivate(view) {
   async function renameSet(s) {
     const name = (prompt("New name:", s.name) || "").trim();
     if (!name || name === s.name) return;
-    try { st = await post(`/api/activation/sets/${s.id}`, { name }); draw(); } catch (e) { toast(e.message); }
+    try { st = await api(`/api/activation/sets/${s.id}`, { name }); draw(); } catch (e) { toast(e.message); }
   }
 
   async function deleteSet(s) {
     if (!confirm(`Delete the set “${s.name}”? This does not change which cards are active.`)) return;
     try {
-      st = await post(`/api/activation/sets/${s.id}/delete`);
+      st = await api(`/api/activation/sets/${s.id}/delete`, {});
       if (selectedSet === s.id) selectedSet = null;
       draw();
     } catch (e) { toast(e.message); }

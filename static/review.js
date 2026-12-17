@@ -1,5 +1,5 @@
 // Review screen: question, show answer, grades 0-5.
-import { api, el, qaBox, setCounters, toast } from "./util.js";
+import { api, el, isTypingOrDialog, qaBox, setCounters, toast } from "./util.js";
 import { deleteCard, openEditor } from "./editor.js";
 
 // Tooltips from libmnemosyne/review_controllers/SM2_controller.py.
@@ -34,14 +34,15 @@ export function mountReview(view) {
     busy = true;
     try {
       data = await api(path, body);
-      if (data.error) toast(data.error);
-      for (const m of data.messages || []) toast(m);
-      draw();
     } catch (e) {
       toast(e.message);
+      if (e.status !== 409) return;     // 409: graded a stale card; the reply is the current state
+      data = e.data;
     } finally {
       busy = false;
     }
+    for (const m of data.messages || []) toast(m);
+    draw();
   }
 
   const show = () => call("/api/review/show", {});
@@ -89,9 +90,7 @@ export function mountReview(view) {
   }
 
   function onKey(e) {
-    if (!data || busy || e.ctrlKey || e.altKey || e.metaKey) return;
-    if (document.querySelector("dialog[open]")) return;
-    if (e.target.closest("input, textarea, select")) return;
+    if (!data || busy || e.ctrlKey || e.altKey || e.metaKey || isTypingOrDialog(e)) return;
     const s = data.state;
     if (e.key === "e" && data.card) {
       e.preventDefault();

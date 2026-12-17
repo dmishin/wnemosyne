@@ -76,17 +76,22 @@ which 1989 are active, and uses only card types 1 and 2.
 ## Architecture
 
 ```
-app.py              Flask app: routes, bind_address(), IdleExit(600), one global lock around DB/scheduler
+app.py              Flask app: thin routes, bind_address(), IdleExit(600); Session (db, scheduler,
+                    review controller) opened lazily; locked() / transaction() hold the one
+                    global lock (transaction() commits or rolls back); errors map to 400/409/500
 broker_client.py    copied from personal-app-hub (do not edit)
 wnem/settings.py    APP_DATA_DIR/settings.json: db path, source db, scheduler config (Mnemosyne defaults), tag_styles
-wnem/db.py          sqlite3 access: Card dataclass, queue queries, counters, update card, log rows
+wnem/db.py          sqlite3 access: Card dataclass, queue queries, counters, card list / detail
+                    queries, tags, log rows and event types, rand_uuid, EditError
 wnem/scheduler.py   SM2 port; queue kept in memory (rebuilt after restart, as Mnemosyne does on load)
 wnem/review.py      review controller: state EMPTY / SELECT SHOW / SELECT GRADE / SELECT AHEAD, counters
 wnem/render.py      question/answer HTML from data_for_fact + fact views; newline→<br>; media src → /media/
 wnem/cardtypes.py   built-in card types: fields, fact views, required and unique keys
-wnem/edit.py        add / edit / delete facts and cards, tags, criterion; the review controller is notified
-wnem/activation.py  current criterion and saved sets; applying a criterion to all cards
-wnem/stats.py       statistics as JSON series
+wnem/edit.py        add / edit / delete facts and cards, and their tags (the caller notifies the
+                    review controller)
+wnem/activation.py  all criterion logic: stored form, is_active, new / deleted tags; current
+                    criterion and saved sets; applying a criterion to all cards
+wnem/stats.py       statistics as JSON series (one bucketed log scan per request)
 static/             index.html + ES modules (app.js router, util.js, review.js, cards.js, editor.js,
                     activate.js, quickset.js, stats.js, settings.js),
                     style.css, icons (made by tools/make_icons.py), manifest.json

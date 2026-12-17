@@ -33,7 +33,6 @@ export async function openQuickSets() {
     dlg.classList.add("busy");
     try {
       const r = await api("/api/activation/apply", { data: s.data, name: s.name });
-      if (r.error) throw new Error(r.error);
       dlg.close();
       toast(`“${s.name}”: ${r.active_count} cards active.`);
       window.dispatchEvent(new CustomEvent("cards-changed", { detail: { activated: true } }));

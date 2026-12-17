@@ -6,7 +6,7 @@ import { mountActivate } from "./activate.js";
 import { mountSettings } from "./settings.js";
 import { openEditor } from "./editor.js";
 import { openQuickSets } from "./quickset.js";
-import { api, el, loadTagStyles, toast } from "./util.js";
+import { api, el, isTypingOrDialog, loadTagStyles, toast } from "./util.js";
 
 // Stop the server, then close the window. Browsers let a page close only a window that a
 // script opened or that has a single history entry; otherwise a "closed" screen stays.
@@ -49,8 +49,7 @@ document.addEventListener("keydown", (e) => {
     if (!document.querySelector("dialog[open]")) quit();
     return;
   }
-  if (e.key !== "a" || e.ctrlKey || e.altKey || e.metaKey || document.querySelector("dialog[open]")) return;
-  if (e.target.closest("input, textarea, select")) return;
+  if (e.key !== "a" || e.ctrlKey || e.altKey || e.metaKey || isTypingOrDialog(e)) return;
   e.preventDefault();
   openEditor({ mode: "add" });
 });

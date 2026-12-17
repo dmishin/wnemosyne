@@ -17,15 +17,6 @@ function changed(detail) {
   window.dispatchEvent(new CustomEvent("cards-changed", { detail }));
 }
 
-async function post(path, body) {
-  const r = await fetch(path, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body ?? {}),
-  });
-  const data = await r.json().catch(() => ({ error: `${r.status} ${r.statusText}` }));
-  return { status: r.status, data };
-}
-
 // Tags input: comma-separated, suggestions for the part after the last comma.
 function tagInput(value) {
   const listId = "tag-suggestions";
@@ -93,40 +84,41 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
   async function save(force = false) {
     message.textContent = "";
     const body = { fields: values(), tags: tags.value };
+    if (mode === "add") Object.assign(body, { card_type_id: type.id, grade: Number(grade.value), force });
     let r;
-    if (mode === "add") {
-      Object.assign(body, { card_type_id: type.id, grade: Number(grade.value), force });
-      r = await post("/api/cards", body);
-    } else {
-      r = await post(`/api/cards/${cardId}`, body);
-    }
-    if (r.status === 409 && r.data.duplicates) {
-      const shown = r.data.duplicates.map((d) => Object.values(d).join(" / ")).join("\n");
-      if (confirm(`There is already a card with this data:\n\n${shown}\n\nAdd anyway?`)) save(true);
+    try {
+      r = await api(mode === "add" ? "/api/cards" : `/api/cards/${cardId}`, body);
+    } catch (e) {
+      if (e.status === 409 && e.data.duplicates) {
+        const shown = e.data.duplicates.map((d) => Object.values(d).join(" / ")).join("\n");
+        if (confirm(`There is already a card with this data:\n\n${shown}\n\nAdd anyway?`)) save(true);
+      } else {
+        message.textContent = e.message;
+      }
       return;
     }
-    if (r.status !== 200) { message.textContent = r.data.error || "Failed"; return; }
     if (mode === "add") {
       localStorage.setItem("wnem-add", JSON.stringify({ type: type.id, tags: tags.value }));
-      toast(r.data.ids.length === 1 ? "Card added." : `${r.data.ids.length} cards added.`);
+      toast(r.ids.length === 1 ? "Card added." : `${r.ids.length} cards added.`);
       drawFields();
       tagNames = (await api("/api/tags")).map((t) => t.name);
       fieldsBox.querySelector("textarea").focus();
-      changed({ added: r.data.ids });
+      changed({ added: r.ids });
     } else {
       dlg.close();
-      changed({ edited: r.data.ids });
+      changed({ edited: r.ids });
     }
   }
 
   async function preview() {
-    const r = await post("/api/preview", { card_type_id: type.id, fields: values() });
-    if (r.status !== 200) { message.textContent = r.data.error || "Preview failed"; return; }
+    let cards;
+    try { cards = await api("/api/preview", { card_type_id: type.id, fields: values() }); }
+    catch (e) { message.textContent = e.message; return; }
     const tagNames = tags.value.split(",").map((t) => t.trim()).filter(Boolean);
     const pv = el("dialog", { class: "editor preview" },
       el("h2", {}, "Preview"),
-      r.data.map((c) => el("section", { class: "preview-card" },
-        r.data.length > 1 ? el("div", { class: "label" }, c.view) : null,
+      cards.map((c) => el("section", { class: "preview-card" },
+        cards.length > 1 ? el("div", { class: "label" }, c.view) : null,
         el("div", { class: "label" }, "Question"),
         qaBox("question", c.question, tagNames),
         el("div", { class: "label" }, "Answer"),
@@ -176,9 +168,9 @@ export async function deleteCard(cardId, sisterCount = 1) {
   else if (sisterCount > 2) q = `Delete this card and ${sisterCount - 1} sister cards?`;
   if (sisterCount > 1) q += " Are you sure you want to do this, and not just deactivate cards?";
   if (!confirm(q)) return false;
-  const r = await post(`/api/cards/${cardId}/delete`);
-  if (r.status !== 200) { toast(r.data.error || "Delete failed"); return false; }
-  toast(r.data.ids.length === 1 ? "Card deleted." : `${r.data.ids.length} cards deleted.`);
-  changed({ deleted: r.data.ids });
+  let r;
+  try { r = await api(`/api/cards/${cardId}/delete`, {}); } catch (e) { toast(e.message); return false; }
+  toast(r.ids.length === 1 ? "Card deleted." : `${r.ids.length} cards deleted.`);
+  changed({ deleted: r.ids });
   return true;
 }
