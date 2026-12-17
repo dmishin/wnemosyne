@@ -85,12 +85,14 @@ export function mountReview(view) {
         "Edit ", el("kbd", {}, "E")),
       el("button", { class: "link", onclick: () => deleteCard(c.id, c.sister_count) }, "Delete"));
     root.replaceChildren(
-      el("div", { class: "label" }, "Question", data.learning_ahead ? " · learning ahead" : "", tools),
+      el("div", { class: "card-bar" },
+        tagText ? el("span", { class: "card-tags", title: tagText }, tagText) : "",
+        data.learning_ahead ? el("span", {}, "learning ahead") : "",
+        hint ? el("span", {}, hint) : "",
+        tools),
       qaBox("question", c.question, c.tags),
-      el("div", { class: "label" }, "Answer"),
       qaBox("answer", answered ? c.answer : "", c.tags, answered ? "" : "hidden"),
       el("div", { class: "actions" }, actions),
-      el("div", { class: "hint" }, tagText ? `Tags: ${tagText}` : "", tagText && hint ? " · " : "", hint),
     );
   }
 
