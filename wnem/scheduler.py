@@ -219,10 +219,11 @@ class SM2Scheduler:
     def is_in_queue(self, card):
         return card._id in self._card_ids_in_queue
 
-    def remove_from_queue_if_present(self, card):
+    def remove_from_queue_if_present(self, _card_id):
+        """Takes the card's _id (Mnemosyne passes the card)."""
         for _ in range(2):
-            if card._id in self._card_ids_in_queue:
-                self._card_ids_in_queue.remove(card._id)
+            if _card_id in self._card_ids_in_queue:
+                self._card_ids_in_queue.remove(_card_id)
 
     def next_card(self, learn_ahead=False):
         db = self.db

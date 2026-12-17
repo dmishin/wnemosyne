@@ -79,6 +79,14 @@ def expand_paths(text):
     return text.replace("db_media:///", "/media/")
 
 
+_TAG_RE = re.compile(r"<[^>]*>")
+
+
+def one_line(text):
+    """One-line plain text for the card list: pregenerated columns may hold HTML."""
+    return html.unescape(_TAG_RE.sub(" ", text or "")).replace("\n", " ").strip()
+
+
 def body(fact_data, keys):
     parts = []
     for key in keys:

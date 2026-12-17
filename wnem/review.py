@@ -70,23 +70,20 @@ class ReviewController:
             self.thinking_time = self.scheduler.clock() - self.start_time
         card_to_grade = self.card
         start_time, thinking_time = self.start_time, self.thinking_time
-        sch = self.scheduler
+        # With enough cards in the queue, Mnemosyne fetches the next question first.
+        prefetch = self.scheduler.is_prefetch_allowed(card_to_grade)
         try:
-            if sch.is_prefetch_allowed(card_to_grade):
+            if prefetch:
                 self.show_new_question()
-                self.last_interval = sch.grade_answer(card_to_grade, grade, start_time,
-                                                      thinking_time)
-                self.db.update_card_repetition(card_to_grade)
-                self.db.commit()
-            else:
-                self.last_interval = sch.grade_answer(card_to_grade, grade, start_time,
-                                                      thinking_time)
-                self.db.update_card_repetition(card_to_grade)
-                self.db.commit()
-                self.show_new_question()
+            self.last_interval = self.scheduler.grade_answer(card_to_grade, grade, start_time,
+                                                             thinking_time)
+            self.db.update_card_repetition(card_to_grade)
+            self.db.commit()
         except Exception:
             self.db.con.rollback()
             raise
+        if not prefetch:
+            self.show_new_question()
         self.reload_counters()
         return card_to_grade
 
@@ -111,7 +108,7 @@ class ReviewController:
         for _id in card_ids:   # A card may have been deactivated by a tag change.
             card = self.db.card(_id)
             if card is not None and not card.active:
-                self.scheduler.remove_from_queue_if_present(card)
+                self.scheduler.remove_from_queue_if_present(_id)
 
     def reset_but_try_to_keep_current_card(self):
         """After activating cards: rebuild the queue, keep the current card if possible."""
@@ -124,19 +121,14 @@ class ReviewController:
         if previous is None or not previous.active or not sch.is_in_queue(previous):
             self.show_new_question()
         else:
-            sch.remove_from_queue_if_present(previous)
+            sch.remove_from_queue_if_present(previous._id)
             self.card = previous
             self.state = previous_state
 
     def cards_deleted(self, card_ids):
         for _id in card_ids:
-            self.scheduler.remove_from_queue_if_present(_Ref(_id))
+            self.scheduler.remove_from_queue_if_present(_id)
         self.reload_counters()
         if self.card is not None and self.card._id in card_ids:
             self.card = None
             self.show_new_question()
-
-
-class _Ref:
-    def __init__(self, _id):
-        self._id = _id

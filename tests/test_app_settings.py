@@ -16,11 +16,11 @@ def client(builder, tmp_path, monkeypatch):
     (data / "settings.json").write_text(json.dumps({"db_path": builder.path, "source_db": ""}))
     monkeypatch.setenv("APP_DATA_DIR", str(data))
     import app as app_module
-    app_module._state.clear()
+    app_module._session = None
     yield app_module.app.test_client()
-    if "db" in app_module._state:
-        app_module._state["db"].close()
-    app_module._state.clear()
+    if app_module._session is not None:
+        app_module._session.db.close()
+    app_module._session = None
 
 
 def test_validators():

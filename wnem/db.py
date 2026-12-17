@@ -1,11 +1,12 @@
 """Access to a Mnemosyne 2.x SQLite database.
 
 Queries are ported from libmnemosyne/databases/SQLite.py, SQLite_statistics.py and
-SQLite_logging.py. The schema is never changed; only repetition columns of cards and
-new log rows are written. Callers serialise access (one lock in app.py).
+SQLite_logging.py. The schema is never changed. Callers serialise access (one lock in
+app.py) and commit.
 """
+import random
 import sqlite3
-from dataclasses import dataclass, fields
+from dataclasses import asdict, dataclass, fields
 
 # openSM2sync/log_entry.py EventTypes
 STARTED_PROGRAM = 1
@@ -22,8 +23,22 @@ DELETED_TAG = 12
 ADDED_FACT = 16
 EDITED_FACT = 17
 DELETED_FACT = 18
+ADDED_CRITERION = 25
 EDITED_CRITERION = 26
+DELETED_CRITERION = 27
 WARNED_TOO_MANY_CARDS = 29
+
+UNTAGGED = "__UNTAGGED__"
+ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXZY0123456789"  # as in utils.py
+
+
+def rand_uuid():
+    """Id of a new fact, card, tag or criterion (utils.rand_uuid)."""
+    return "".join(random.choice(ALPHABET) for _ in range(22))
+
+
+class EditError(Exception):
+    """A change the user asked for that cannot be made (shown to the user, HTTP 400)."""
 
 
 @dataclass
@@ -51,10 +66,22 @@ class Card:
     active: int
 
     def to_dict(self):
-        return {f.name: getattr(self, f.name) for f in fields(self)}
+        return asdict(self)
 
 
 CARD_COLUMNS = ", ".join(f.name for f in fields(Card))
+
+# Sort keys of the card browser.
+LIST_SORTS = {"question": "question", "answer": "answer", "tags": "tags", "grade": "grade",
+              "next_rep": "next_rep", "last_rep": "last_rep", "easiness": "easiness",
+              "lapses": "lapses", "reps": "acq_reps + ret_reps", "created": "creation_time",
+              "id": "_id"}
+LIST_COLUMNS = {"id": "_id", "question": "question", "answer": "answer", "tags": "tags",
+                "grade": "grade", "next_rep": "next_rep", "last_rep": "last_rep",
+                "easiness": "easiness", "reps": "acq_reps + ret_reps", "lapses": "lapses",
+                "active": "active"}
+HISTORY_COLUMNS = ["timestamp", "grade", "easiness", "scheduled_interval", "actual_interval",
+                   "thinking_time", "next_rep"]
 
 
 def _sort_sql(sort_key):
@@ -92,6 +119,50 @@ class Database:
     def fact_data(self, _fact_id):
         return dict(self.con.execute(
             "select key, value from data_for_fact where _fact_id=?", (_fact_id,)))
+
+    def sister_count(self, _fact_id):
+        return self._count("select count() from cards where _fact_id=?", (_fact_id,))
+
+    def tag_names_for_card(self, _card_id):
+        return [n for (n,) in self.con.execute(
+            """select name from tags join tags_for_card on tags._id = tags_for_card._tag_id
+            where _card_id=? and name != ? order by name""", (_card_id, UNTAGGED))]
+
+    def card_history(self, card):
+        return [dict(zip(HISTORY_COLUMNS, r)) for r in self.con.execute(
+            f"""select {", ".join(HISTORY_COLUMNS)} from log where event_type=? and object_id=?
+            order by timestamp""", (REPETITION, card.id))]
+
+    def card_list(self, q="", tag="", active=None, sort="id", desc=False, offset=0, limit=100):
+        """(total, [row dict]) of the card browser, from the pregenerated columns."""
+        where, args = [], []
+        for word in q.split():
+            where.append("(question like ? or answer like ? or tags like ?)")
+            args += [f"%{word}%"] * 3
+        if tag:
+            where.append("""_id in (select _card_id from tags_for_card join tags
+                            on tags._id = tags_for_card._tag_id where tags.name = ?)""")
+            args.append(tag)
+        if active is not None:
+            where.append("active = ?")
+            args.append(int(active))
+        sql_where = ("where " + " and ".join(where)) if where else ""
+        order = LIST_SORTS.get(sort, "_id") + (" desc" if desc else "")
+        total = self._count(f"select count() from cards {sql_where}", args)
+        rows = self.con.execute(
+            f"""select {", ".join(LIST_COLUMNS.values())} from cards {sql_where}
+            order by {order}, _id limit ? offset ?""", args + [limit, offset])
+        return total, [dict(zip(LIST_COLUMNS, r)) for r in rows]
+
+    # Tags.
+
+    def tags_with_counts(self, include_untagged=False):
+        """[{id, name, count}] of all tags, by name; count = cards with the tag."""
+        return [{"id": i, "name": n, "count": c} for i, n, c in self.con.execute(
+            """select tags._id, tags.name, count(tags_for_card._card_id) from tags
+            left join tags_for_card on tags._id = tags_for_card._tag_id
+            where ? or tags.name != ? group by tags._id order by tags.name""",
+            (include_untagged, UNTAGGED))]
 
     def update_card_repetition(self, card):
         """Like SQLite.update_card(card, repetition_only=True)."""
@@ -183,6 +254,10 @@ class Database:
 
     # Log writes.
 
+    def log(self, event_type, timestamp, object_id=None):
+        self.con.execute("insert into log(event_type, timestamp, object_id) values(?,?,?)",
+                         (event_type, int(timestamp), object_id))
+
     def log_repetition(self, timestamp, card, scheduled_interval, actual_interval,
                        thinking_time):
         self.con.execute(
@@ -196,8 +271,7 @@ class Database:
              int(thinking_time), card.next_rep, card.scheduler_data))
 
     def log_warn_about_too_many_cards(self, timestamp):
-        self.con.execute("insert into log(event_type, timestamp) values(?,?)",
-                         (WARNED_TOO_MANY_CARDS, int(timestamp)))
+        self.log(WARNED_TOO_MANY_CARDS, timestamp)
 
     def log_loaded_database(self, timestamp, machine_id, scheduled_count,
                             non_memorised_count, active_count):

@@ -5,7 +5,8 @@ import pytest
 
 from conftest import CONFIG, SAMPLE_DB, Clock, FakeRng
 from wnem import db as ev
-from wnem.activation import ADDED_CRITERION, DELETED_CRITERION, Activation, from_json, to_json
+from wnem.activation import Activation, from_json, to_json
+from wnem.db import ADDED_CRITERION, DELETED_CRITERION
 from wnem.db import Database
 from wnem.edit import EditError
 from wnem.review import SELECT_SHOW, ReviewController

@@ -1,19 +1,32 @@
-"""Activating cards and saved sets ("Activate cards" dialog).
+"""Activating cards: criteria and saved sets ("Activate cards" dialog).
 
 Ported from libmnemosyne/criteria/default_criterion.py, databases/SQLite.py
-(add/update/delete_criterion, set_current_criterion), databases/SQLite_criterion_applier.py
-and pyqt_ui/activate_cards_dlg.py, criterion_wdgt_default.py.
+(add/update/delete_criterion, set_current_criterion, add_tag, delete_tag),
+databases/SQLite_criterion_applier.py and pyqt_ui/activate_cards_dlg.py,
+criterion_wdgt_default.py.
 
-A criterion is (deactivated {(card_type_id, fact_view_id)}, active {tag _id},
-forbidden {tag _id}). Row _id=1 ('__DEFAULT__') is the current one; the other rows are
-saved sets. The UI uses either active tags, or forbidden tags with all tags active.
+A criterion is [deactivated {(card_type_id, fact_view_id)}, active {tag _id},
+forbidden {tag _id}], stored as repr(tuple). Row _id=1 ('__DEFAULT__') is the current one;
+the other rows are saved sets. The UI uses either active tags, or forbidden tags with all
+tags active.
 """
+import time
+
 from . import db as ev
 from .cardtypes import BUILTIN
-from .edit import DEFAULT_CRITERION, Editor, EditError, rand_uuid
+from .db import EditError, rand_uuid
 
-ADDED_CRITERION = 25
-DELETED_CRITERION = 27
+DEFAULT_CRITERION = "__DEFAULT__"
+
+
+# Stored form.
+
+def parse(text):
+    return list(eval(text, {"__builtins__": {}, "set": set}))
+
+
+def serialise(data):
+    return repr(tuple(data))
 
 
 def to_json(data):
@@ -31,7 +44,78 @@ def from_json(obj):
         raise EditError(f"Invalid set: {e}")
 
 
-class Activation(Editor):
+# Criteria as cards and tags are added, edited and deleted.
+
+def load(db):
+    """[(_id, id, data)] of the default-type criteria, current (_id=1) first."""
+    return [(_id, id_, parse(data)) for _id, id_, type_, data in db.con.execute(
+        "select _id, id, type, data from criteria order by _id") if type_ == "default"]
+
+
+def current(db):
+    """The current criterion's data, or None."""
+    return next((data for _id, _, data in load(db) if _id == 1), None)
+
+
+def is_active(criterion, card_type_id, fact_view_id, tag_ids):
+    """DefaultCriterion.apply_to_card; no criterion: everything is active."""
+    if criterion is None:
+        return True
+    deactivated, active, forbidden = criterion
+    return (any(t in active for t in tag_ids)
+            and (card_type_id, fact_view_id) not in deactivated
+            and not any(t in forbidden for t in tag_ids))
+
+
+def _save(db, _id, id_, data, now):
+    db.con.execute("update criteria set data=? where _id=?", (serialise(data), _id))
+    db.log(ev.EDITED_CRITERION, now, id_)
+
+
+def tag_added(db, tag_id, name, now):
+    """Activate a new tag in every criterion that activates its tags (SQLite.add_tag),
+    unless an existing parent tag is inactive; else forbid it where tags are forbidden."""
+    criteria = load(db)
+    cur = next((data for _id, _, data in criteria if _id == 1), None)
+    if cur is None:
+        return
+    cur = [set(x) for x in cur]          # snapshot: criterion 1 is modified below
+    saved = any(data == cur and id_ != DEFAULT_CRITERION for _, id_, data in criteria)
+    activate = True
+    if not saved:
+        existing = {n: i for i, n in db.con.execute("select _id, name from tags")}
+        parts = name.split("::")
+        for k in range(1, len(parts)):
+            parent = "::".join(parts[:k])
+            if parent in existing and existing[parent] not in cur[1]:
+                activate = False
+                break
+    for _id, id_, data in criteria:
+        if activate and data == cur:
+            data[1].add(tag_id)
+        elif data[2]:       # deactivated_tag_added: only if forbidden tags are in use
+            data[2].add(tag_id)
+        _save(db, _id, id_, data, now)
+
+
+def tag_deleted(db, tag_id, now):
+    for _id, id_, data in load(db):
+        data[1].discard(tag_id)
+        data[2].discard(tag_id)
+        _save(db, _id, id_, data, now)
+
+
+# The "Activate cards" page.
+
+class Activation:
+
+    def __init__(self, db, clock=time.time):
+        self.db = db
+        self.con = db.con
+        self.clock = clock
+
+    def _log(self, event_type, object_id):
+        self.db.log(event_type, self.clock(), object_id)
 
     def tag_ids(self):
         return {r[0] for r in self.con.execute("select _id from tags")}
@@ -57,34 +141,25 @@ class Activation(Editor):
                 for fv, vname in views]})
         return result
 
-    def tags(self):
-        return [{"id": i, "name": n, "count": c} for i, n, c in self.con.execute(
-            """select tags._id, tags.name, count(tags_for_card._card_id) from tags
-            left join tags_for_card on tags._id = tags_for_card._tag_id
-            group by tags._id order by tags.name""")]
-
     def state(self):
         criteria = self.con.execute(
-            "select _id, id, name, type, data from criteria order by _id").fetchall()
-        current = next((c for c in criteria if c[0] == 1), None)
-        cur_data = self._parse(current[4]) if current and current[3] == "default" else None
+            "select _id, name, type, data from criteria order by _id").fetchall()
+        cur = next((c for c in criteria if c[0] == 1), None)
+        cur_data = parse(cur[3]) if cur and cur[2] == "default" else None
         sets = []
-        for _id, id_, name, type_, data in criteria:
+        for _id, name, type_, data in criteria:
             if _id == 1 or type_ != "default":
                 continue
-            d = self._parse(data)
+            d = parse(data)
             sets.append({"id": _id, "name": name, "data": to_json(d),
                          "is_current": d == cur_data})
         sets.sort(key=lambda s: s["name"].lower())
         return {"current": to_json(cur_data) if cur_data else None,
-                "current_name": current[2] if current else "",
-                "sets": sets, "card_types": self.card_types(), "tags": self.tags(),
+                "current_name": cur[1] if cur else "",
+                "sets": sets, "card_types": self.card_types(),
+                "tags": self.db.tags_with_counts(include_untagged=True),
                 "active_count": self.db.active_count(),
                 "card_count": self.con.execute("select count() from cards").fetchone()[0]}
-
-    @staticmethod
-    def _parse(data):
-        return list(eval(data, {"__builtins__": {}, "set": set}))
 
     # Criterion rules.
 
@@ -96,9 +171,8 @@ class Activation(Editor):
             return True
         if not active:
             return True
-        if self.tag_ids() and self.tag_ids() <= forbidden:
-            return True
-        return False
+        tag_ids = self.tag_ids()
+        return bool(tag_ids) and tag_ids <= forbidden
 
     def _where(self, data):
         """SQL condition for 'card is active under data' (the applier's logic)."""
@@ -133,7 +207,7 @@ class Activation(Editor):
             self.con.execute("insert into criteria(_id, id, name, type, data) "
                              "values(1, ?, '', 'default', '')", (DEFAULT_CRITERION,))
         self.con.execute("update criteria set name=?, type='default', data=? where _id=1",
-                         (name, repr(tuple(data))))
+                         (name, serialise(data)))
         self._log(ev.EDITED_CRITERION, DEFAULT_CRITERION)
         where, args = self._where(data)
         self.con.execute(f"update cards set active = case when {where} then 1 else 0 end", args)
@@ -151,13 +225,13 @@ class Activation(Editor):
                                (name,)).fetchone()
         if row:
             self.con.execute("update criteria set type='default', data=? where _id=?",
-                             (repr(tuple(data)), row[0]))
+                             (serialise(data), row[0]))
             self._log(ev.EDITED_CRITERION, row[1])
             return row[0]
         id_ = rand_uuid()
         _id = self.con.execute("insert into criteria(id, name, type, data) values(?,?,?,?)",
-                               (id_, name, "default", repr(tuple(data)))).lastrowid
-        self._log(ADDED_CRITERION, id_)
+                               (id_, name, "default", serialise(data))).lastrowid
+        self._log(ev.ADDED_CRITERION, id_)
         return _id
 
     def rename_set(self, _id, name):
@@ -174,7 +248,7 @@ class Activation(Editor):
     def delete_set(self, _id):
         row = self._set_row(_id)
         self.con.execute("delete from criteria where _id=?", (_id,))
-        self._log(DELETED_CRITERION, row[1])
+        self._log(ev.DELETED_CRITERION, row[1])
 
     def _set_row(self, _id):
         if _id == 1:
