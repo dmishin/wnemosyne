@@ -135,7 +135,7 @@ API:
 - Listen on `127.0.0.1:$PORT`. Without the hub the app uses port 8080, or `--port`. Startup comes from
   `hub_client_core` (../personal-app-hub/clientlib, installed with `pip install -e`).
 - Data lives in `APP_DATA_DIR`. Without the hub it is `./data`.
-- `ready_path = "/health"`. Answer quickly: the database is opened lazily.
+- `hubapp.toml` tells the hub how to run the app: `ready_path = "/health"`, static files. Answer quickly: the database is opened lazily.
 - GET must not change anything important, because the hub retries GET once.
 - Exits after 600 idle seconds (`--idle`, 0: never). The app may be killed at any time, so there is no reliance on exit handlers.
 - The hub serves `/static/*` itself (`static_dir` = `static/`), even while the app is stopped; these
