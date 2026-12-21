@@ -12,7 +12,7 @@ import threading
 from flask import Flask, abort, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
-from broker_client import IdleExit, bind_address
+import hub_client_core as hubapp
 from wnem import render
 from wnem.activation import Activation, from_json
 from wnem.cardtypes import BUILTIN, editable_type
@@ -31,7 +31,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 
 app = Flask(__name__, static_folder=STATIC, static_url_path="/static")
-app.wsgi_app = IdleExit(600).wsgi(app.wsgi_app)
 
 _lock = threading.RLock()       # one request at a time touches the database and the queue
 
@@ -380,6 +379,7 @@ def media(path):
 
 
 if __name__ == "__main__":
-    host, port = bind_address()
-    print(f"wnemosyne on http://{host}:{port}/ (data: {Settings().folder})", flush=True)
-    app.run(host=host, port=port, threaded=True)
+    hubapp.utf8_output()
+    opts = hubapp.options(600, data_dir=None)  # --port, --idle; data: wnem/settings.py
+    print(f"wnemosyne on http://{opts.host}:{opts.port}/ (data: {Settings().folder})", flush=True)
+    hubapp.serve(app, opts)

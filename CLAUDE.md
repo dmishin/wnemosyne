@@ -76,10 +76,9 @@ which 1989 are active, and uses only card types 1 and 2.
 ## Architecture
 
 ```
-app.py              Flask app: thin routes, bind_address(), IdleExit(600); Session (db, scheduler,
+app.py              Flask app: thin routes, hub_client_core options()/serve(), idle 600 s; Session (db, scheduler,
                     review controller) opened lazily; locked() / transaction() hold the one
                     global lock (transaction() commits or rolls back); errors map to 400/409/500
-broker_client.py    copied from personal-app-hub (do not edit)
 wnem/settings.py    APP_DATA_DIR/settings.json: db path, source db, scheduler config (Mnemosyne defaults), tag_styles
 wnem/db.py          sqlite3 access: Card dataclass, queue queries, counters, card list / detail
                     queries, tags, log rows and event types, rand_uuid, EditError
@@ -133,11 +132,12 @@ API:
 
 ## Hub contract (from APP_GUIDE.md)
 
-- Listen on `127.0.0.1:$PORT`. Without the hub the app uses port 8080 (`bind_address()`).
+- Listen on `127.0.0.1:$PORT`. Without the hub the app uses port 8080, or `--port`. Startup comes from
+  `hub_client_core` (../personal-app-hub/clientlib, installed with `pip install -e`).
 - Data lives in `APP_DATA_DIR`. Without the hub it is `./data`.
 - `ready_path = "/health"`. Answer quickly: the database is opened lazily.
 - GET must not change anything important, because the hub retries GET once.
-- `IdleExit(600)`. The app may be killed at any time, so there is no reliance on exit handlers.
+- Exits after 600 idle seconds (`--idle`, 0: never). The app may be killed at any time, so there is no reliance on exit handlers.
 - The hub serves `/static/*` itself (`static_dir` = `static/`), even while the app is stopped; these
   requests do not reach the app or reset its idle timer. The page, `/api/*` and `/media/*` come from
   the app. Run without the hub, the app serves `static/` too; on this machine the Windows registry maps
@@ -145,8 +145,8 @@ API:
 
 ## Conventions
 
-- Use the system Python 3.13 (`python.exe`), with no virtualenv. The only dependency is Flask; pytest is
-  for the tests.
+- Use the system Python 3.13 (`python.exe`), with no virtualenv. The only dependencies are Flask and
+  hub-client-core; pytest is for the tests.
 - Run tests: `python -m pytest -q`
 - Run directly: `python app.py`, then open http://localhost:8080/
 - Settings: `data/settings.json` (or `APP_DATA_DIR/settings.json`). `source_db` is copied to

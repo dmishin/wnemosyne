@@ -11,7 +11,7 @@ python app.py          # http://localhost:8080/
 python -m pytest -q    # tests
 ```
 
-The only dependency is Flask (and pytest for the tests).
+The dependencies are Flask and the hub's client library (`python -m pip install -e ../personal-app-hub/clientlib`), and pytest for the tests.
 
 On the first run the app creates `data/settings.json`. It copies `source_db` (by default
 `C:/Users/dim/Dropbox/Lang/mnemosyne.db`), together with its `_media` folder, to
