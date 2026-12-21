@@ -3,3 +3,4 @@ command = ["python", "app.py"]
 ready_path = "/health"
 static_dir = "static"
 static_paths = ["/static/*", "/favicon.ico"]
+quit_path = "/_hub/quit"  # answered by hub_client_core
