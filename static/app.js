@@ -36,7 +36,6 @@ function route() {
 
 window.addEventListener("hashchange", route);
 document.getElementById("add-cards").addEventListener("click", () => openEditor({ mode: "add" }));
-document.getElementById("quit").addEventListener("click", quit);
 
 // Night switch: flips light/dark. A choice equal to the system's is forgotten, so the page
 // follows the system again.

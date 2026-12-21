@@ -132,7 +132,7 @@ API:
 - `GET /api/settings`: paths, scheduler options, `tag_styles`. `POST /api/settings {scheduler, tag_styles}`:
   validated; a scheduler change rebuilds the review queue.
 - `POST /api/preview {card_type_id, fields}`: the rendered cards of a fact, nothing saved.
-- `POST /api/quit`: exit the server (Quit button, Ctrl+Q); the page then tries `window.close()`.
+- `POST /api/quit`: exit the server (Ctrl+Q, and the hub's Stop); the page then tries `window.close()`.
 - `GET /media/<path>`: a file from the `<db>_media` folder.
 
 ## Hub contract (from APP_GUIDE.md)
