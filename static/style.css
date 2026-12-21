@@ -166,7 +166,6 @@ table.history th { color: var(--muted); font-weight: 600; }
 }
 @media (max-width: 600px) {
   .topbar { gap: .5rem; padding: .3rem .5rem; }
-  .brand span, .brand { font-size: 0; }
   .qa.question { font-size: 1.5rem; }
   .grade { min-width: 3rem; }
   .grade kbd { display: none; }
