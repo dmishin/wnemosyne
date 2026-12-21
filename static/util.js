@@ -17,6 +17,14 @@ export function isTypingOrDialog(e) {
   return !!document.querySelector("dialog[open]") || !!e.target.closest?.("input, textarea, select");
 }
 
+/** The Latin letter of a key press, lower case, or "". In a non-Latin layout (e.g. Russian)
+ * it comes from the physical key, so shortcuts stay on the QWERTY positions. */
+export function letterKey(e) {
+  if (/^[a-z]$/i.test(e.key)) return e.key.toLowerCase();
+  const m = /^Key([A-Z])$/.exec(e.code || "");
+  return m && !/^[\x00-\x7f]$/.test(e.key) ? m[1].toLowerCase() : "";
+}
+
 export function el(tag, attrs = {}, ...children) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {

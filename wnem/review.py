@@ -2,7 +2,15 @@
 
 States: EMPTY (no active cards), SELECT SHOW (question shown), SELECT GRADE (answer
 shown), SELECT AHEAD (nothing due; showing the answer means 'learn ahead').
+
+Undo (not in Mnemosyne): every grade keeps a snapshot of the card, the queue and the
+controller, so that the last grades can be taken back. Undo restores the card row, deletes
+the log rows the grade wrote and shows the card again with its answer. Adding, editing,
+deleting or activating cards, and changing the scheduler settings, forget the snapshots.
 """
+import copy
+
+UNDO_DEPTH = 20
 
 EMPTY = "EMPTY"
 SELECT_SHOW = "SELECT SHOW"
@@ -12,6 +20,10 @@ SELECT_AHEAD = "SELECT AHEAD"
 
 class StaleCard(Exception):
     """The client graded a card that is not the current one (e.g. a second tab)."""
+
+
+class NothingToUndo(Exception):
+    """No grade to take back, or the card changed since it was graded."""
 
 
 class ReviewController:
@@ -25,6 +37,7 @@ class ReviewController:
         self.start_time = None      # stopwatch start: question shown
         self.thinking_time = 0      # seconds from question to answer
         self.last_interval = None   # seconds, of the last graded card
+        self.undo_stack = []        # snapshots of the last grades, newest last
         self.reload_counters()
         if machine_id:
             self.db.log_loaded_database(scheduler.clock(), machine_id, *self.counters())
@@ -75,6 +88,7 @@ class ReviewController:
             self.thinking_time = self.scheduler.clock() - self.start_time
         card_to_grade = self.card
         start_time, thinking_time = self.start_time, self.thinking_time
+        snapshot = self._snapshot()
         # With enough cards in the queue, Mnemosyne fetches the next question first.
         prefetch = self.scheduler.is_prefetch_allowed(card_to_grade)
         try:
@@ -86,11 +100,68 @@ class ReviewController:
             self.db.commit()
         except Exception:
             self.db.con.rollback()
+            self._restore(snapshot)
             raise
+        snapshot["graded"] = (card_to_grade.grade, card_to_grade.last_rep)
+        snapshot["last_log_id"] = self.db.max_log_id()
+        self.undo_stack = self.undo_stack[-(UNDO_DEPTH - 1):] + [snapshot]
         if not prefetch:
             self.show_new_question()
         self.reload_counters()
         return card_to_grade
+
+    # Undo.
+
+    def _snapshot(self):
+        s = self.scheduler
+        return {
+            "card": copy.copy(self.card),
+            "controller": (self.state, self.learning_ahead, self.start_time,
+                           self.thinking_time, self.last_interval),
+            "scheduler": (list(s._card_ids_in_queue), list(s._fact_ids_in_queue),
+                          list(s._fact_ids_memorised), s._card_id_last, s.stage,
+                          s._warned_about_too_many_cards),
+            "first_log_id": self.db.max_log_id() + 1,
+        }
+
+    def _restore(self, snap):
+        s = self.scheduler
+        (s._card_ids_in_queue, s._fact_ids_in_queue, s._fact_ids_memorised,
+         s._card_id_last, s.stage, s._warned_about_too_many_cards) = \
+            (list(snap["scheduler"][0]), list(snap["scheduler"][1]),
+             list(snap["scheduler"][2]), *snap["scheduler"][3:])
+        (self.state, self.learning_ahead, self.start_time, self.thinking_time,
+         self.last_interval) = snap["controller"]
+        self.card = copy.copy(snap["card"])
+
+    def can_undo(self):
+        return bool(self.undo_stack)
+
+    def undo(self):
+        """Take back the last grade: the card is current again, with its answer shown.
+        Commits."""
+        if not self.undo_stack:
+            raise NothingToUndo("Nothing to undo.")
+        snap = self.undo_stack.pop()
+        old = snap["card"]
+        now = self.db.card(old._id)
+        if now is None or (now.grade, now.last_rep) != snap["graded"]:
+            self.undo_stack.clear()
+            raise NothingToUndo("The card has changed since it was graded.")
+        try:
+            self.db.update_card_repetition(old)
+            self.db.delete_log_rows(snap["first_log_id"], snap["last_log_id"])
+            self.db.commit()
+        except Exception:
+            self.db.con.rollback()
+            raise
+        self._restore(snap)
+        self.state = SELECT_GRADE
+        self.reload_counters()
+        return old
+
+    def forget_undo(self):
+        self.undo_stack.clear()
 
     def _adopt(self, card_id, last_rep):
         """Make the client's card current, so that its grade is not lost."""
@@ -108,6 +179,7 @@ class ReviewController:
     # Notifications after cards were added, edited or deleted (default_controller).
 
     def cards_added(self):
+        self.forget_undo()
         self.reload_counters()
         if self.learning_ahead or self.state in (EMPTY, SELECT_AHEAD):
             self.scheduler.reset()
@@ -115,6 +187,7 @@ class ReviewController:
             self.show_new_question()
 
     def cards_edited(self, card_ids):
+        self.forget_undo()
         self.reload_counters()
         if self.card is not None and self.card._id in card_ids:
             state = self.state
@@ -130,6 +203,7 @@ class ReviewController:
 
     def reset_but_try_to_keep_current_card(self):
         """After activating cards: rebuild the queue, keep the current card if possible."""
+        self.forget_undo()
         previous_state = self.state
         previous = self.db.card(self.card._id) if self.card is not None else None
         sch = self.scheduler
@@ -144,6 +218,7 @@ class ReviewController:
             self.state = previous_state
 
     def cards_deleted(self, card_ids):
+        self.forget_undo()
         for _id in card_ids:
             self.scheduler.remove_from_queue_if_present(_id)
         self.reload_counters()

@@ -6,7 +6,7 @@ import { mountActivate } from "./activate.js";
 import { mountSettings } from "./settings.js";
 import { openEditor } from "./editor.js";
 import { openQuickSets } from "./quickset.js";
-import { api, el, isTypingOrDialog, loadTagStyles, toast } from "./util.js";
+import { api, el, isTypingOrDialog, letterKey, loadTagStyles, toast } from "./util.js";
 
 // Stop the server, then close the window. Browsers let a page close only a window that a
 // script opened or that has a single history entry; otherwise a "closed" screen stays.
@@ -64,17 +64,17 @@ systemDark.addEventListener("change", showThemeButton);
 showThemeButton();
 document.addEventListener("keydown", (e) => {
   // Ctrl+D: activate a saved set (overrides the browser's bookmark shortcut).
-  if ((e.key === "d" || e.key === "D") && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+  if (letterKey(e) === "d" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
     e.preventDefault();
     openQuickSets();
     return;
   }
-  if ((e.key === "q" || e.key === "Q") && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+  if (letterKey(e) === "q" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
     e.preventDefault();
     if (!document.querySelector("dialog[open]")) quit();
     return;
   }
-  if (e.key !== "a" || e.ctrlKey || e.altKey || e.metaKey || isTypingOrDialog(e)) return;
+  if (letterKey(e) !== "a" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || isTypingOrDialog(e)) return;
   e.preventDefault();
   openEditor({ mode: "add" });
 });

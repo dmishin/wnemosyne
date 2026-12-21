@@ -29,9 +29,13 @@ design, scope and plan.
 |---|---|
 | Space / Enter | Show answer (or start learning ahead when nothing is due) |
 | 0 – 5 | Grade |
+| Ctrl+Z / Backspace | Undo grade: show the previous card again and grade it anew (up to 20 back) |
 | E | Edit the current card |
 | A | Add cards (anywhere) |
 | Ctrl+Enter | Save in the add/edit dialog |
 | Ctrl+D | Activate a saved set: ↑/↓ or 1–9, then Enter |
 | Ctrl+P | Preview in the add/edit dialog |
 | Ctrl+Q | Quit: stop the server and close the window |
+
+Letter keys also work with a non-Latin keyboard layout (e.g. Russian): they then go by the
+key's position on a QWERTY keyboard.

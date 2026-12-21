@@ -1,6 +1,6 @@
 // Quick activation of a saved set (Ctrl+D, as Mnemosyne's "Activate cards" shortcut).
 // ↑/↓ or 1–9 pick a set, Enter or a click applies it, Esc closes.
-import { api, el, toast } from "./util.js";
+import { api, el, letterKey, toast } from "./util.js";
 
 export async function openQuickSets() {
   if (document.querySelector("dialog[open]")) return;
@@ -58,7 +58,7 @@ export async function openQuickSets() {
     else if (e.key === "ArrowUp" && n) { index = (index - 1 + n) % n; mark(); }
     else if (e.key === "Enter" && n && !e.target.closest("a, button")) apply(index);
     else if (/^[1-9]$/.test(e.key) && +e.key <= n) apply(+e.key - 1);
-    else if ((e.key === "d" || e.key === "D") && (e.ctrlKey || e.metaKey)) dlg.close();
+    else if (letterKey(e) === "d" && (e.ctrlKey || e.metaKey)) dlg.close();
     else return;
     e.preventDefault();
   });

@@ -254,6 +254,13 @@ class Database:
 
     # Log writes.
 
+    def max_log_id(self):
+        return self.con.execute("select coalesce(max(_id), 0) from log").fetchone()[0]
+
+    def delete_log_rows(self, first_id, last_id):
+        """Undo of a grade (not in Mnemosyne): drop the rows it wrote."""
+        self.con.execute("delete from log where _id between ? and ?", (first_id, last_id))
+
     def log(self, event_type, timestamp, object_id=None):
         self.con.execute("insert into log(event_type, timestamp, object_id) values(?,?,?)",
                          (event_type, int(timestamp), object_id))

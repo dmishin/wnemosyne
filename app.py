@@ -18,7 +18,7 @@ from wnem.activation import Activation, from_json
 from wnem.cardtypes import BUILTIN, editable_type
 from wnem.db import Database
 from wnem.edit import Duplicates, EditError, Editor
-from wnem.review import ReviewController, StaleCard
+from wnem.review import NothingToUndo, ReviewController, StaleCard
 from wnem.scheduler import DAY, SM2Scheduler
 from wnem.settings import EDITABLE, Settings, validate_scheduler, validate_tag_styles
 from wnem.stats import Stats
@@ -144,6 +144,7 @@ def review_json(s):
             "counters": {"scheduled": scheduled, "non_memorised": non_memorised,
                          "active": active},
             "last_interval_days": None if last is None else math.ceil(last / DAY),
+            "can_undo": rc.can_undo(),
             "messages": messages}
 
 
@@ -173,10 +174,22 @@ def review_grade():
         return jsonify(review_json(s))
 
 
+@app.post("/api/review/undo")
+def review_undo():
+    """Take back the last grade; the card is shown again with its answer."""
+    with locked() as s:         # undo commits
+        try:
+            s.rc.undo()
+        except NothingToUndo as e:
+            return jsonify(review_json(s) | {"error": str(e)}), 409
+        return jsonify(review_json(s))
+
+
 @app.post("/api/review/reset")
 def review_reset():
     """Rebuild the queue, e.g. after the database was changed elsewhere."""
     with locked() as s:
+        s.rc.forget_undo()
         s.scheduler.reset()
         s.rc.learning_ahead = False
         s.rc.reload_counters()

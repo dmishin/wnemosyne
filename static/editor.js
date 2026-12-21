@@ -1,6 +1,6 @@
 // Add / edit dialog, and delete with confirmation.
 // After a change, a "cards-changed" event is sent on window so views can reload.
-import { api, el, qaBox, segmented, toast } from "./util.js";
+import { api, el, letterKey, qaBox, segmented, toast } from "./util.js";
 
 // Short names for the type buttons.
 const SHORT = { "1": "One way", "2": "Both ways", "3": "Vocabulary" };
@@ -158,7 +158,7 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
   dlg.addEventListener("keydown", (e) => {
     e.stopPropagation();       // keep review shortcuts out of the dialog
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
-    if ((e.key === "p" || e.key === "P") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); preview(); }
+    if (letterKey(e) === "p" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); preview(); }
   });
   dlg.addEventListener("close", () => dlg.remove());
   document.body.append(dlg);

@@ -1,5 +1,5 @@
 // Review screen: question, show answer, grades 0-5.
-import { api, el, isTypingOrDialog, qaBox, setCounters, toast } from "./util.js";
+import { api, el, isTypingOrDialog, letterKey, qaBox, setCounters, toast } from "./util.js";
 import { deleteCard, openEditor } from "./editor.js";
 
 // Tooltips from libmnemosyne/review_controllers/SM2_controller.py.
@@ -51,6 +51,11 @@ export function mountReview(view) {
   const show = () => call("/api/review/show", {});
   const grade = (g) => call("/api/review/grade", {
     grade: g, card_id: data.card.id, last_rep: data.card.last_rep });
+  const undo = () => call("/api/review/undo", {});
+  const undoButton = () => data.can_undo
+    ? el("button", { class: "link", title: "Take back the last grade and grade the card again",
+        onclick: undo }, "Undo grade ", el("kbd", {}, "Ctrl+Z"))
+    : "";
 
   function draw() {
     setCounters(data.counters);
@@ -58,14 +63,15 @@ export function mountReview(view) {
     if (s === "EMPTY") {
       root.replaceChildren(el("div", { class: "empty" },
         el("h2", {}, "No active cards"),
-        el("p", {}, "This database has no active cards to review.")));
+        el("p", {}, "This database has no active cards to review."), undoButton()));
       return;
     }
     if (s === "SELECT AHEAD") {
       root.replaceChildren(el("div", { class: "empty" },
         el("h2", {}, "No more work for today"),
         el("p", {}, "Come back tomorrow, or learn ahead of schedule. Use learning ahead sparingly."),
-        el("button", { class: "primary", onclick: show }, "Learn ahead of schedule")));
+        el("button", { class: "primary", onclick: show }, "Learn ahead of schedule"),
+        el("p", {}, undoButton())));
       return;
     }
     const c = data.card;
@@ -82,6 +88,7 @@ export function mountReview(view) {
     const hint = data.last_interval_days != null
       ? `Previous card returns in ${data.last_interval_days} day(s).` : "";
     const tools = el("div", { class: "card-tools" },
+      undoButton(),
       el("button", { class: "link", onclick: () => openEditor({ mode: "edit", cardId: c.id }) },
         "Edit ", el("kbd", {}, "E")),
       el("button", { class: "link", onclick: () => deleteCard(c.id, c.sister_count) }, "Delete"));
@@ -98,9 +105,18 @@ export function mountReview(view) {
   }
 
   function onKey(e) {
-    if (!data || busy || e.ctrlKey || e.altKey || e.metaKey || isTypingOrDialog(e)) return;
+    if (!data || busy || isTypingOrDialog(e)) return;
+    // Undo grade: Ctrl+Z or Backspace.
+    const isUndo = (letterKey(e) === "z" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey)
+      || (e.key === "Backspace" && !e.ctrlKey && !e.altKey && !e.metaKey);
+    if (isUndo) {
+      e.preventDefault();
+      if (data.can_undo && !e.repeat) undo();
+      return;
+    }
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
     const s = data.state;
-    if (e.key === "e" && data.card) {
+    if (letterKey(e) === "e" && !e.shiftKey && data.card) {
       e.preventDefault();
       openEditor({ mode: "edit", cardId: data.card.id });
       return;

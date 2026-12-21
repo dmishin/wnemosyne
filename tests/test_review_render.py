@@ -6,7 +6,8 @@ import pytest
 from conftest import CONFIG, SAMPLE_DB, Clock, FakeRng
 from wnem import render
 from wnem.db import Database
-from wnem.review import SELECT_AHEAD, SELECT_GRADE, SELECT_SHOW, ReviewController, StaleCard
+from wnem.review import (SELECT_AHEAD, SELECT_GRADE, SELECT_SHOW, NothingToUndo,
+                         ReviewController, StaleCard)
 from wnem.scheduler import SM2Scheduler
 from test_scheduler import NOW
 
@@ -141,3 +142,62 @@ def test_sample_database_smoke(tmp_path):
         rc.show_answer()
         rc.grade_answer(4, rc.card._id)
     assert db.con.execute("select count() from cards where grade<-1").fetchone()[0] == 0
+
+
+def log_count(db):
+    return db.con.execute("select count() from log").fetchone()[0]
+
+
+def test_undo_restores_card_log_and_queue(builder):
+    for i in range(6):
+        builder.card(builder.fact(f=f"q{i}"))
+    db = builder.done()
+    rc = controller(db)
+    assert not rc.can_undo()
+    first = rc.card
+    before_row = db.card(first._id)
+    logs, counters = log_count(db), rc.counters()
+    rc.show_answer()
+    rc.grade_answer(4, first._id)
+    second = rc.card
+    assert rc.can_undo() and log_count(db) == logs + 1
+    rc.undo()
+    assert rc.card._id == first._id and rc.state == SELECT_GRADE
+    assert Database(db.path).card(first._id) == before_row      # committed
+    assert log_count(db) == logs and rc.counters() == counters
+    rc.grade_answer(2, first._id)                                 # re-rate
+    assert db.card(first._id).grade == 2
+    assert rc.card._id == second._id                              # same queue order
+    assert log_count(db) == logs + 1
+
+
+def test_undo_several_and_forget(builder):
+    for i in range(6):
+        builder.card(builder.fact(f=f"q{i}"))
+    db = builder.done()
+    rc = controller(db)
+    ids = []
+    for _ in range(3):
+        ids.append(rc.card._id)
+        rc.grade_answer(5, rc.card._id)
+    for _id in reversed(ids):
+        assert rc.undo()._id == _id
+    assert all(db.card(_id).grade == -1 for _id in ids)
+    with pytest.raises(NothingToUndo):
+        rc.undo()
+    rc.grade_answer(5, rc.card._id)
+    rc.cards_added()
+    with pytest.raises(NothingToUndo):
+        rc.undo()
+
+
+def test_undo_refused_if_card_changed(builder):
+    for i in range(4):
+        builder.card(builder.fact(f=f"q{i}"))
+    db = builder.done()
+    rc = controller(db)
+    graded = rc.grade_answer(5, rc.card._id)
+    db.con.execute("update cards set grade=1 where _id=?", (graded._id,))
+    with pytest.raises(NothingToUndo):
+        rc.undo()
+    assert db.card(graded._id).grade == 1 and not rc.can_undo()

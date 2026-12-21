@@ -103,6 +103,11 @@ API:
   It has no DB side effects; building the queue in memory is allowed.
 - `POST /api/review/show`: show the answer, or start learn ahead in the SELECT AHEAD state.
 - `POST /api/review/grade {card_id, grade}`: the grade and the next card.
+- `POST /api/review/undo`: take back the last grade (not in Mnemosyne; up to 20, in memory only):
+  restore the card row, delete the log rows that grade wrote, restore the queue, show the card
+  with its answer. Adding, editing, deleting, activating and scheduler changes forget the
+  undo history. 409 if there is nothing to undo or the card changed since. `can_undo` is in
+  every review reply.
 - `GET /api/cards?q=&tag=&sort=&desc=&offset=&limit=`: a list built from the pregenerated columns.
 - `GET /api/cards/<_id>`: the rendered card plus its scheduling fields.
 - `GET /api/tags`
@@ -152,6 +157,7 @@ API:
 - Settings: `data/settings.json` (or `APP_DATA_DIR/settings.json`). `source_db` is copied to
   `db_path`, together with its `_media` folder, on the first run if `db_path` does not exist.
 - Private project: no work tracking.
+- Letter shortcuts use `letterKey(e)` (util.js), so that they work in non-Latin layouts.
 - Commit each phase. End commit messages with the Co-Authored-By line.
 
 ## Plan
