@@ -225,6 +225,17 @@ class SM2Scheduler:
             if _card_id in self._card_ids_in_queue:
                 self._card_ids_in_queue.remove(_card_id)
 
+    def push_front(self, _card_id):
+        """Put a card back at the head of the queue (not in Mnemosyne)."""
+        self._card_ids_in_queue.insert(0, _card_id)
+
+    def take_from_queue(self, _card_id):
+        """Remove one copy of the card from the queue and make it the last card shown,
+        as next_card does (not in Mnemosyne)."""
+        if _card_id in self._card_ids_in_queue:
+            self._card_ids_in_queue.remove(_card_id)
+        self._card_id_last = _card_id
+
     def next_card(self, learn_ahead=False):
         db = self.db
         if len(self._card_ids_in_queue) == 0:

@@ -135,7 +135,7 @@ def review_json(s):
         r = render.render_card(db, rc.card)
         card = {"id": rc.card._id, "question": r["question"],
                 "answer": r["answer"] if rc.state == "SELECT GRADE" else None,
-                "tags": rc.card.tags, "grade": rc.card.grade,
+                "tags": rc.card.tags, "grade": rc.card.grade, "last_rep": rc.card.last_rep,
                 "sister_count": db.sister_count(rc.card._fact_id),
                 "fact_view_id": rc.card.fact_view_id}
     scheduled, non_memorised, active = rc.counters()
@@ -166,7 +166,9 @@ def review_grade():
     b = body()
     with locked() as s:         # grade_answer commits
         try:
-            s.rc.grade_answer(int(b["grade"]), b.get("card_id"))
+            last_rep = b.get("last_rep")
+            s.rc.grade_answer(int(b["grade"]), b.get("card_id"),
+                              None if last_rep is None else int(last_rep))
         except StaleCard as e:
             return jsonify(review_json(s) | {"error": str(e)}), 409
         return jsonify(review_json(s))

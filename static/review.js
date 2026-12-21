@@ -49,7 +49,8 @@ export function mountReview(view) {
   }
 
   const show = () => call("/api/review/show", {});
-  const grade = (g) => call("/api/review/grade", { grade: g, card_id: data.card.id });
+  const grade = (g) => call("/api/review/grade", {
+    grade: g, card_id: data.card.id, last_rep: data.card.last_rep });
 
   function draw() {
     setCounters(data.counters);

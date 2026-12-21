@@ -58,14 +58,19 @@ class ReviewController:
             self.thinking_time = self.scheduler.clock() - self.start_time
             self.state = SELECT_GRADE
 
-    def grade_answer(self, grade, card_id=None):
-        """Grade the current card and pull in the next question. Commits."""
-        if self.card is None or self.state not in (SELECT_SHOW, SELECT_GRADE):
-            raise StaleCard("no card to grade")
-        if card_id is not None and card_id != self.card._id:
-            raise StaleCard(f"card {card_id} is not the current card")
+    def grade_answer(self, grade, card_id=None, last_rep=None):
+        """Grade the current card and pull in the next question. Commits.
+
+        card_id is the card the client shows. If it is not the current card (the app was
+        restarted and built a new queue, or another tab moved on), it is graded anyway when
+        last_rep shows that nobody graded it since the client loaded it."""
         if not 0 <= grade <= 5:
             raise ValueError("grade must be 0..5")
+        current = self.card if self.state in (SELECT_SHOW, SELECT_GRADE) else None
+        if card_id is not None and (current is None or card_id != current._id):
+            self._adopt(card_id, last_rep)
+        elif current is None:
+            raise StaleCard("no card to grade")
         if self.state == SELECT_SHOW:   # graded without showing the answer
             self.thinking_time = self.scheduler.clock() - self.start_time
         card_to_grade = self.card
@@ -86,6 +91,19 @@ class ReviewController:
             self.show_new_question()
         self.reload_counters()
         return card_to_grade
+
+    def _adopt(self, card_id, last_rep):
+        """Make the client's card current, so that its grade is not lost."""
+        card = self.db.card(card_id)
+        if last_rep is None or card is None or not card.active or card.last_rep != last_rep:
+            raise StaleCard(f"card {card_id} is not the current card")
+        if self.card is not None and self.state in (SELECT_SHOW, SELECT_GRADE):
+            self.scheduler.push_front(self.card._id)   # not shown yet: keep it for next
+        self.scheduler.take_from_queue(card._id)
+        self.card = card
+        self.state = SELECT_GRADE
+        self.start_time = self.scheduler.clock()
+        self.thinking_time = 0      # unknown: the answer was shown by an earlier process
 
     # Notifications after cards were added, edited or deleted (default_controller).
 
