@@ -6,6 +6,7 @@ desktop window (pywebview). The page talks to this Flask app over HTTP on a free
 import argparse
 import contextlib
 import ctypes
+import json
 import math
 import mimetypes
 import msvcrt
@@ -17,7 +18,7 @@ from urllib.parse import urlsplit
 NO_CONSOLE = sys.stdout is None     # pythonw. Checked before pywebview sets it to devnull.
 
 import webview
-from flask import Flask, abort, jsonify, request, send_from_directory
+from flask import Flask, Response, abort, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 from werkzeug.serving import make_server
 
@@ -110,6 +111,58 @@ def index():
 def quit_app():
     """Ctrl+Q: close the window; main() then closes the database and exits."""
     threading.Timer(0.1, window.destroy).start()
+    return jsonify(ok=True)
+
+
+# window.prefs: what a web page would keep in localStorage, kept in settings.json ("ui") instead.
+# localStorage belongs to the origin, which includes the port, and the port changes at each start.
+# Same interface as localStorage (string values); changes are sent to the server in order.
+PREFS_JS = """window.prefs = (() => {
+  const v = %s;
+  let pending = null, busy = false;
+  const post = (body) => fetch("/api/prefs", {method: "POST", keepalive: true,
+    headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  function flush() {
+    if (busy || !pending) return;
+    const body = pending;
+    pending = null;
+    busy = true;
+    post(body).catch(() => {}).finally(() => { busy = false; flush(); });
+  }
+  const change = (k, x) => { (pending ||= {})[k] = x; flush(); };
+  addEventListener("pagehide", () => { if (pending) { post(pending); pending = null; } });
+  return {
+    getItem: (k) => Object.hasOwn(v, k) ? v[k] : null,
+    setItem(k, x) { x = String(x); if (v[k] !== x) { v[k] = x; change(k, x); } },
+    removeItem(k) { if (Object.hasOwn(v, k)) { delete v[k]; change(k, null); } },
+  };
+})();
+"""
+
+
+@app.get("/prefs.js")
+def prefs_js():
+    with locked() as s:
+        values = json.dumps(s.settings.get("ui") or {}, ensure_ascii=False)
+    r = Response(PREFS_JS % values.replace("</", "<\\/"), mimetype="text/javascript")
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.post("/api/prefs")
+def prefs_set():
+    """{key: string, or null to remove}: the page's preferences (theme, last card type, ...)."""
+    changes = request.get_json(silent=True)
+    if not isinstance(changes, dict):
+        abort(400)
+    with locked() as s:
+        ui = s.settings.setdefault("ui", {})
+        for k, v in changes.items():
+            if v is None:
+                ui.pop(k, None)
+            else:
+                ui[k] = str(v)
+        s.settings.save()
     return jsonify(ok=True)
 
 

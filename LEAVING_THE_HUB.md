@@ -4,7 +4,9 @@ How to turn an app written for the hub ([../hub/APP_GUIDE.md](../hub/APP_GUIDE.m
 same Flask server and web page, shown in its own window by [pywebview](https://pywebview.flowrl.com/)
 (WebView2 on Windows). The page keeps talking to the server over HTTP, so the API, the static files
 and the tests stay as they are. Done first for this app, `app-wnemosyne` (December 2026); its [app.py](app.py) is
-the worked example.
+the worked example. Then for `app-axvlediani`, `app-comiclib` and `app-medialib`, which share
+[desktop.py](../app-comiclib/desktop.py): the code below as a module (folders, settings.json, lock,
+window, same-origin check, `window.prefs`). Copy it for the next app.
 
 ## When it fits
 
@@ -24,6 +26,8 @@ embedder used by other apps) and for apps you want as a browser tab among others
 | Idle exit, quit path, `IdleExit` holds | Nothing: the process lives exactly as long as the window |
 | The hub serves `/static/*` | Flask serves it (it does by default with `static_folder`) |
 | Log in `hub/logs/<name>.log` | `%LOCALAPPDATA%\<App>\<name>.log` under `pythonw` |
+| The page's `localStorage` | `window.prefs`, kept in settings.json (see Gotchas) |
+| Tools call `http://<name>.localhost:8000/api/...`, the hub starts the app | The app writes its URL to `<settings>\url`; a tool posts there, or does the work itself when the app is closed |
 | `hub_client_core`, `hubapp.toml` | pywebview |
 
 ## Steps
@@ -46,8 +50,10 @@ The usual Windows layout:
 - **Settings:** `%APPDATA%\<App>\settings.json` (roams with the user; Mnemosyne itself keeps its
   config in `%APPDATA%\Mnemosyne`). Also the single-instance lock.
 - **Log and WebView2 profile:** `%LOCALAPPDATA%\<App>\` (machine-local; the profile is a cache).
-- **Data** (databases, libraries, media): wherever a path in the settings points, absolute, or
-  relative to the settings folder by default. That is the only place that knows it.
+- **Data** (databases, libraries, media): wherever a path in the settings points, absolute. That is
+  the only place that knows it. By default: the settings folder for small data, or
+  `%LOCALAPPDATA%\<App>` for large, machine-local data such as thumbnails and caches (comiclib,
+  medialib; their main() writes the default into the settings, so it is visible there).
 - `--config DIR` puts all of it into DIR: for tests, and for trying the app on a copy.
 
 ## The entry point
@@ -144,9 +150,13 @@ if __name__ == "__main__":
 - `same_site_writes(app)` from `hub_client_core.web`: replaced by `same_origin_only()` above, which
   also checks the host name. `bad()` and `body()` from `hub_client_core.web` are a few lines each:
   copy them into the app if it uses them.
-- `JobRunner`: a plain `threading.Thread` and a progress dict that the page polls are enough. A job
-  ends when the window closes; if that matters, pass `confirm_close=True` to `create_window`, or
-  write jobs so that they can resume.
+- `JobRunner`: copy `hub_client_core/jobs.py` into the app without the idle parts (comiclib and
+  medialib have `jobs.py`), or use a plain `threading.Thread` and a progress dict that the page
+  polls. A job ends when the window closes. To ask first only while a job runs, add a handler to
+  `window.events.closing` that returns False to keep the window (`closing()` in comiclib's app.py).
+  `confirm_close=True` asks every time.
+- Child processes are no longer killed with the app (the hub ran apps in a Job Object): a player
+  started with `Popen` keeps playing after the window closes.
 - Code that exists because the hub could kill the app under an open page: lazy opening of the
   database to answer `/health` fast, recovery of state the page holds after a restart, "the app has
   quit" screens, `window.close()` tricks. The page and the server now live and die together.
@@ -158,6 +168,13 @@ if __name__ == "__main__":
 
 ## Gotchas
 
+- **localStorage is lost at every start:** it belongs to the origin, and the origin includes the
+  port, which is new at every start. Keep the page's preferences in settings.json instead:
+  `GET /prefs.js` returns a classic script that defines `window.prefs` (`getItem`, `setItem`,
+  `removeItem`, as localStorage) with the values inlined, and sends changes to `POST /api/prefs`,
+  which saves them under `ui`. Load it first in `<head>` (before any script that reads preferences
+  before first paint), then replace `localStorage.` with `prefs.` (or `window.prefs.` where a local
+  variable is called `prefs`). See `desktop.py`, or `/prefs.js` in this app's app.py.
 - **`pythonw` output:** pywebview, when imported, replaces a missing `sys.stdout` with `devnull`.
   Test `sys.stdout is None` before `import webview`, or the log file is never made and errors vanish.
 - **Text selection is off by default** in pywebview. Pass `text_select=True`.
@@ -189,6 +206,14 @@ does not group with other Python programs. A shortcut must carry the same identi
 `WScript.Shell` cannot set it; pywin32 can. Copy [tools/make_shortcut.py](tools/make_shortcut.py), change
 `APP_ID` and the names, and run it: it makes a Start-menu shortcut to `pythonw.exe "<app>\app.py"`
 with `static\favicon.ico` as icon. Pin it to the taskbar or Start from there.
+
+## Tools that call the app
+
+Scripts that used the hub URL (for example a download tool's hook that adds a file) find the app
+through `<settings folder>\url`, which `main()` writes after the server starts and removes at exit.
+The instance lock tells whether the app runs: if the script can take the lock, the app is closed,
+and the script does the work itself, through the app's own route on Flask's test client, which
+gives the same result and output (`tools/add_comic.py` in comiclib, `tools/add_video.py` in medialib).
 
 ## Tests
 

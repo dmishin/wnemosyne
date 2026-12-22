@@ -49,7 +49,7 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
       return;
     }
   }
-  const last = JSON.parse(localStorage.getItem("wnem-add") || "{}");
+  const last = JSON.parse(prefs.getItem("wnem-add") || "{}");
   let type = mode === "edit" ? card.edit_type
     : cardTypes.find((t) => t.id === last.type) || cardTypes[0];
 
@@ -68,8 +68,8 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
       type = cardTypes.find((t) => t.id === id);
       drawFields(keep);
       // As in Mnemosyne, the type is remembered when chosen, the tags only when cards are added.
-      const stored = JSON.parse(localStorage.getItem("wnem-add") || "{}");
-      localStorage.setItem("wnem-add", JSON.stringify({ ...stored, type: id }));
+      const stored = JSON.parse(prefs.getItem("wnem-add") || "{}");
+      prefs.setItem("wnem-add", JSON.stringify({ ...stored, type: id }));
     }, "Card type");
   if (mode === "edit") typeSelect.classList.add("fixed");
   const message = el("div", { class: "editor-msg" });
@@ -103,7 +103,7 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
       return;
     }
     if (mode === "add") {
-      localStorage.setItem("wnem-add", JSON.stringify({ type: type.id, tags: tags.value }));
+      prefs.setItem("wnem-add", JSON.stringify({ type: type.id, tags: tags.value }));
       toast(r.ids.length === 1 ? "Card added." : `${r.ids.length} cards added.`);
       drawFields();
       tagNames = (await api("/api/tags")).map((t) => t.name);

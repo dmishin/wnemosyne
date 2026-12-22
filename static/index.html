@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wnemosyne</title>
+  <script src="/prefs.js"></script>
   <link rel="stylesheet" href="/static/style.css">
-  <script>/* night switch, before first paint */ try { const t = localStorage.getItem("wnem-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script>/* night switch, before first paint */ try { const t = prefs.getItem("wnem-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>

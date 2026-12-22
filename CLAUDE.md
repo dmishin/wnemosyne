@@ -102,7 +102,7 @@ wnem/activation.py  all criterion logic: stored form, is_active, new / deleted t
 wnem/stats.py       statistics as JSON series (one bucketed log scan per request)
 static/             index.html + ES modules (app.js router, util.js, review.js, cards.js, editor.js,
                     activate.js, quickset.js, stats.js, settings.js, search.js = word search menu),
-                    style.css, icons (made by tools/make_icons.py), manifest.json
+                    style.css, icons (made by tools/make_icons.py)
 tests/              pytest; fixtures use a temp copy of a small generated DB (and the sample DB if present)
 ```
 
@@ -142,6 +142,7 @@ API:
   validated; a scheduler change rebuilds the review queue.
 - `POST /api/preview {card_type_id, fields}`: the rendered cards of a fact, nothing saved.
 - `POST /api/quit`: close the window (Ctrl+Q); the app then exits.
+- `GET /prefs.js`, `POST /api/prefs`: the page's preferences (see Desktop window).
 - `GET /media/<path>`: a file from the `<db>_media` folder.
 
 ## Desktop window (pywebview)
@@ -152,7 +153,11 @@ API:
 - `window.open` (word search) opens the system browser: pywebview's default
   `OPEN_EXTERNAL_LINKS_IN_BROWSER`. The page has no pywebview-specific code.
 - `text_select=True` (pywebview disables selection by default; word search needs it),
-  `private_mode=False` with the WebView2 profile in `%LOCALAPPDATA%\Wnemosyne\webview` (localStorage: night mode).
+  `private_mode=False` with the WebView2 profile in `%LOCALAPPDATA%\Wnemosyne\webview`.
+- The page's preferences (night mode, last card type and tags in the add dialog, statistics modes)
+  are in settings.json → `ui`, through `window.prefs` (`GET /prefs.js`, loaded first in `index.html`,
+  with the values inlined; `POST /api/prefs {key: value|null}`). Same interface as localStorage,
+  which must not be used: it belongs to the origin, and the port changes at each start.
 - Under `pythonw` output goes to `%LOCALAPPDATA%\Wnemosyne\wnemosyne.log`. `NO_CONSOLE` is checked before
   `import webview`, which replaces a missing stdout with devnull.
 - On this machine the Windows registry maps `.js` to `text/plain`, so app.py fixes the types with

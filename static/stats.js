@@ -7,7 +7,7 @@ const SVG = "http://www.w3.org/2000/svg";
 const RANGES = [7, 30, 90, 180, 365];
 const H = 180, PAD = { top: 12, right: 10, bottom: 22, left: 44 };
 let days = 30, cards = "all";
-const modes = JSON.parse(localStorage.getItem("wnem-stats-modes") || "{}");
+const modes = JSON.parse(prefs.getItem("wnem-stats-modes") || "{}");
 
 export function mountStats(view) {
   let alive = true;
@@ -163,7 +163,7 @@ function chart(tip, title, variants, mean = null) {
     head.append(segmented(variants.map((v) => [v.key, v.label]), current.key, (key) => {
       current = variants.find((v) => v.key === key);
       modes[title] = key;
-      localStorage.setItem("wnem-stats-modes", JSON.stringify(modes));
+      prefs.setItem("wnem-stats-modes", JSON.stringify(modes));
       show();
     }, title));
   }

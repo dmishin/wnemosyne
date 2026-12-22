@@ -42,10 +42,10 @@ themeBtn.addEventListener("click", () => {
   const next = isDark() ? "light" : "dark";
   if (next === (systemDark.matches ? "dark" : "light")) {
     delete document.documentElement.dataset.theme;
-    localStorage.removeItem("wnem-theme");
+    prefs.removeItem("wnem-theme");
   } else {
     document.documentElement.dataset.theme = next;
-    localStorage.setItem("wnem-theme", next);
+    prefs.setItem("wnem-theme", next);
   }
   showThemeButton();
 });

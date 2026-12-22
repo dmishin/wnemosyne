@@ -101,3 +101,15 @@ def test_other_sites_are_refused(client):
                        headers={"Origin": "https://evil.example"}).status_code == 403
     assert client.post("/api/review/show", json={},
                        headers={"Origin": "http://localhost"}).status_code == 200
+
+
+def test_prefs_are_kept_in_settings_json(client, tmp_path):
+    import app as app_module
+    assert "const v = {};" in client.get("/prefs.js").get_data(as_text=True)
+    client.post("/api/prefs", json={"wnem-theme": "dark", "x": "</script>"})
+    js = client.get("/prefs.js").get_data(as_text=True)
+    assert '"wnem-theme": "dark"' in js and "</script>" not in js
+    client.post("/api/prefs", json={"x": None})
+    saved = json.loads((tmp_path / "data" / "settings.json").read_text("utf-8"))
+    assert saved["ui"] == {"wnem-theme": "dark"} and app_module.S.settings["ui"] == saved["ui"]
+    assert client.post("/api/prefs", json={}, headers={"Origin": "http://evil.example"}).status_code == 403
