@@ -12,6 +12,7 @@ import { installWordSearch } from "./search.js";
 // Stop the server, then close the window. Browsers let a page close only a window that a
 // script opened or that has a single history entry; otherwise a "closed" screen stays.
 async function quit() {
+  if (window.pywebview?.api) { window.pywebview.api.quit(); return; }  // desktop window (desktop.py)
   try { await api("/api/quit", {}); } catch (e) { toast(e.message); return; }
   window.close();
   document.querySelector(".topbar").remove();

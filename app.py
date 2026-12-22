@@ -6,6 +6,7 @@ Runs under personal-app-hub (see ..\\hub\\APP_GUIDE.md) or directly:
 import contextlib
 import math
 import mimetypes
+import msvcrt
 import os
 import threading
 
@@ -36,14 +37,42 @@ app = Flask(__name__, static_folder=STATIC, static_url_path="/static")
 _lock = threading.RLock()       # one request at a time touches the database and the queue
 
 
+class InstanceLocked(Exception):
+    pass
+
+
+def lock_instance(folder):
+    """Hold a lock on <data>/instance.lock while the database is open, so that two app processes
+    (say the hub's and the desktop window's) never work on the same data folder at once. The OS
+    releases it when the process dies."""
+    f = open(os.path.join(folder, "instance.lock"), "a+b")
+    try:
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+    except OSError:
+        f.close()
+        raise InstanceLocked("The database is open in another Wnemosyne instance (the hub's or "
+                             "the desktop window). Quit that one first.") from None
+    return f
+
+
 class Session:
     """The open database, the scheduler with its in-memory queue, and the review state."""
 
     def __init__(self):
         self.settings = Settings()
-        self.db = Database(self.settings.ensure_db(), self.settings["max_ret_reps_since_lapse"])
+        self.lock = lock_instance(self.settings.folder)
+        try:
+            self.db = Database(self.settings.ensure_db(), self.settings["max_ret_reps_since_lapse"])
+        except BaseException:
+            self.lock.close()
+            raise
         self.scheduler = SM2Scheduler(self.db, self.settings)
         self.rc = ReviewController(self.db, self.scheduler, self.settings["machine_id"])
+
+    def close(self):
+        self.db.close()
+        self.lock.close()
 
 
 _session = None
@@ -90,6 +119,8 @@ def no_cache_api(resp):
 def api_error(e):
     if isinstance(e, HTTPException):
         return e
+    if isinstance(e, InstanceLocked):
+        return jsonify(error=str(e)), 409
     if isinstance(e, Duplicates):
         return jsonify(error=str(e), duplicates=e.facts), 409
     if isinstance(e, (EditError, ValueError)):
@@ -110,7 +141,7 @@ def quit_app():
     def exit_soon():
         with _lock:                 # wait for a request that is writing
             if _session is not None:
-                _session.db.close()
+                _session.close()
             os._exit(0)
     threading.Timer(0.3, exit_soon).start()
     return jsonify(ok=True)

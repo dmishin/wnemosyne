@@ -76,6 +76,9 @@ which 1989 are active, and uses only card types 1 and 2.
   `APP_DATA_DIR`. The default `source_db` is the user's real database,
   `C:\Users\dim\Dropbox\Lang\mnemosyne.db` (often open in the desktop app; it is only copied, with its
   `-journal`, and the copy is rolled back and checked).
+- **One app process per data folder.** Opening the Session locks `<data>/instance.lock`
+  (`msvcrt.locking`, released by the OS when the process dies); a second process gets
+  `InstanceLocked` → 409. This keeps the hub's instance and the desktop window apart.
 
 ## Architecture
 
@@ -83,6 +86,9 @@ which 1989 are active, and uses only card types 1 and 2.
 app.py              Flask app: thin routes, hub_client_core options()/serve(), idle 600 s; Session (db, scheduler,
                     review controller) opened lazily; locked() / transaction() hold the one
                     global lock (transaction() commits or rolls back); errors map to 400/409/500
+desktop.py          pywebview launcher: own window, Flask on a free 127.0.0.1 port, no idle exit;
+                    data folder = the hub's (..\hub\data\wnemosyne) unless --data; js_api
+                    open_url (system browser, used by search.js) and quit (Ctrl+Q, app.js)
 wnem/settings.py    APP_DATA_DIR/settings.json: db path, source db, scheduler config (Mnemosyne defaults), tag_styles,
                     search_engines
 wnem/db.py          sqlite3 access: Card dataclass, queue queries, counters, card list / detail
@@ -157,9 +163,10 @@ API:
 ## Conventions
 
 - Use the system Python 3.13 (`python.exe`), with no virtualenv. The only dependencies are Flask and
-  hub-client-core; pytest is for the tests.
+  hub-client-core, plus pywebview for desktop.py; pytest is for the tests.
 - Run tests: `python -m pytest -q`
 - Run directly: `python app.py`, then open http://localhost:8080/
+- Desktop window: `pythonw desktop.py` (log in `<data>/desktop.log`, WebView2 profile in `<data>/webview`)
 - Settings: `data/settings.json` (or `APP_DATA_DIR/settings.json`). `source_db` is copied to
   `db_path`, together with its `_media` folder, on the first run if `db_path` does not exist.
 - Private project: no work tracking.

@@ -50,7 +50,9 @@ function show(text, engines, rect, box) {
   m.replaceChildren(
     el("div", { class: "search-head", title: text }, "Search ", el("b", {}, `“${text}”`), " in:"),
     ...engines.map((e) => el("button", { type: "button", title: e.url, onclick: () => {
-      window.open(e.url.replaceAll("%s", encodeURIComponent(text)), "_blank", "noopener");
+      const url = e.url.replaceAll("%s", encodeURIComponent(text));
+      if (window.pywebview?.api) window.pywebview.api.open_url(url);  // system browser
+      else window.open(url, "_blank", "noopener");
       close();
     } }, e.name)));
   // Inside an open modal dialog the menu must belong to it, or the dialog makes it inert.

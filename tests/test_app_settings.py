@@ -19,7 +19,7 @@ def client(builder, tmp_path, monkeypatch):
     app_module._session = None
     yield app_module.app.test_client()
     if app_module._session is not None:
-        app_module._session.db.close()
+        app_module._session.close()
     app_module._session = None
 
 
@@ -87,3 +87,16 @@ def test_preview_renders_without_saving(client):
     assert views[1]["question"] == '<div class="fk fk-b"><b>hund</b></div>'
     assert client.get("/api/cards").get_json()["total"] == 1
     assert client.post("/api/preview", json={"card_type_id": "5"}).status_code == 400
+
+
+def test_second_instance_is_refused(client):
+    """Two processes must never open the same data folder (hub and desktop window)."""
+    import app as app_module
+    assert client.get("/api/review").status_code == 200       # opens the session, takes the lock
+    with pytest.raises(app_module.InstanceLocked):
+        app_module.Session()
+    held = app_module._session
+    app_module._session = None
+    r = client.get("/api/review")
+    assert r.status_code == 409 and "another" in r.get_json()["error"]
+    app_module._session = held

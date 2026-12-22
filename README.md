@@ -23,6 +23,19 @@ Mnemosyne has open.
 Under personal-app-hub, the data folder is `APP_DATA_DIR`. See [CLAUDE.md](CLAUDE.md) for the
 design, scope and plan.
 
+## Desktop window
+
+```
+pythonw desktop.py     # the app in its own window (pywebview), no console, no browser
+```
+
+It needs `python -m pip install pywebview` (on Windows it uses the built-in WebView2). The window
+uses the hub's data folder, `..\hub\data\wnemosyne`, so it shares the database copy and settings
+with the hub (`--data DIR` for another folder). Only one of them can have the database open: the
+other one reports "open in another Wnemosyne instance" until the first is quit (Ctrl+Q in the
+window, Stop in the hub). Word search opens the system browser. For a shortcut, point it at
+`pythonw.exe "<this folder>\desktop.py"`.
+
 ## Keys (review)
 
 | Key | Action |
