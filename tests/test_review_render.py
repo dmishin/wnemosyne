@@ -43,48 +43,10 @@ def test_stale_card_rejected(builder):
     rc = controller(builder.done())
     with pytest.raises(StaleCard):
         rc.grade_answer(3, card_id=rc.card._id + 1000)
-
-
-def other_card(db, rc):
-    """An active card that is not the controller's current card."""
-    (_id,) = db.con.execute("select _id from cards where _id<>? and active=1 limit 1",
-                            (rc.card._id,)).fetchone()
-    return db.card(_id)
-
-
-def test_grade_after_restart_adopts_client_card(builder):
-    for i in range(5):
-        builder.card(builder.fact(f=f"q{i}"))
-    db = builder.done()
-    rc = controller(db)              # the restarted process, with its own current card
-    current = rc.card
-    shown = other_card(db, rc)       # the card the stale page still shows
-    rc.show_answer()
-    before = db.con.execute("select count() from log where event_type=9").fetchone()[0]
-    rc.grade_answer(4, shown._id, shown.last_rep)
-    assert db.card(shown._id).grade == 4
-    assert db.card(current._id).grade == -1
-    assert db.con.execute("select count() from log where event_type=9").fetchone()[0] \
-        == before + 1
-    assert rc.card._id == current._id and rc.state == SELECT_SHOW   # not lost: comes next
-    # The same stale request again: the card was graded since, so it is refused.
-    with pytest.raises(StaleCard):
-        rc.grade_answer(4, shown._id, shown.last_rep)
-
-
-def test_adopt_refused(builder):
-    builder.card(builder.fact(f="q"))
-    builder.card(builder.fact(f="r"))
-    db = builder.done()
-    rc = controller(db)
-    target = other_card(db, rc)
-    with pytest.raises(StaleCard):          # no last_rep: old client
-        rc.grade_answer(3, target._id)
-    with pytest.raises(StaleCard):          # nonexistent
-        rc.grade_answer(3, 99999, 0)
-    db.con.execute("update cards set active=0 where _id=?", (target._id,))
-    with pytest.raises(StaleCard):          # inactive
-        rc.grade_answer(3, target._id, target.last_rep)
+    first = rc.card._id
+    rc.grade_answer(3, first)
+    with pytest.raises(StaleCard):          # the same key press again
+        rc.grade_answer(3, first)
 
 
 def test_learn_ahead_state(builder):

@@ -123,18 +123,11 @@ def validate_search_engines(engines):
     return out
 
 
-def data_dir():
-    d = os.environ.get("APP_DATA_DIR") or os.path.join(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))), "data")
-    os.makedirs(d, exist_ok=True)
-    return d
-
-
 class Settings(dict):
 
-    def __init__(self, folder=None):
+    def __init__(self, folder):
         super().__init__(DEFAULTS)
-        self.folder = folder or data_dir()
+        self.folder = folder
         self.path = os.path.join(self.folder, "settings.json")
         if os.path.exists(self.path):
             with open(self.path, encoding="utf-8") as f:

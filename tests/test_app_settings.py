@@ -3,24 +3,22 @@ import json
 
 import pytest
 
-from wnem.settings import validate_scheduler, validate_search_engines, validate_tag_styles
+from wnem.settings import Settings, validate_scheduler, validate_search_engines, validate_tag_styles
 
 
 @pytest.fixture
-def client(builder, tmp_path, monkeypatch):
+def client(builder, tmp_path):
     f = builder.fact(f="front", b="back")
     builder.card(f, tags="lang::ja")
     builder.done().close()
     data = tmp_path / "data"
     data.mkdir()
     (data / "settings.json").write_text(json.dumps({"db_path": builder.path, "source_db": ""}))
-    monkeypatch.setenv("APP_DATA_DIR", str(data))
     import app as app_module
-    app_module._session = None
+    app_module.S = app_module.Session(Settings(str(data)))
     yield app_module.app.test_client()
-    if app_module._session is not None:
-        app_module._session.close()
-    app_module._session = None
+    app_module.S.db.close()
+    app_module.S = None
 
 
 def test_validators():
@@ -89,14 +87,9 @@ def test_preview_renders_without_saving(client):
     assert client.post("/api/preview", json={"card_type_id": "5"}).status_code == 400
 
 
-def test_second_instance_is_refused(client):
-    """Two processes must never open the same data folder (hub and desktop window)."""
+def test_second_start_is_refused(tmp_path):
     import app as app_module
-    assert client.get("/api/review").status_code == 200       # opens the session, takes the lock
-    with pytest.raises(app_module.InstanceLocked):
-        app_module.Session()
-    held = app_module._session
-    app_module._session = None
-    r = client.get("/api/review")
-    assert r.status_code == 409 and "another" in r.get_json()["error"]
-    app_module._session = held
+    first = app_module.lock_instance(str(tmp_path))
+    assert first is not None and app_module.lock_instance(str(tmp_path)) is None
+    first.close()
+    assert app_module.lock_instance(str(tmp_path)) is not None

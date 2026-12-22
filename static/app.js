@@ -6,20 +6,8 @@ import { mountActivate } from "./activate.js";
 import { mountSettings } from "./settings.js";
 import { openEditor } from "./editor.js";
 import { openQuickSets } from "./quickset.js";
-import { api, el, isTypingOrDialog, letterKey, loadCardSettings, toast } from "./util.js";
+import { api, isTypingOrDialog, letterKey, loadCardSettings, toast } from "./util.js";
 import { installWordSearch } from "./search.js";
-
-// Stop the server, then close the window. Browsers let a page close only a window that a
-// script opened or that has a single history entry; otherwise a "closed" screen stays.
-async function quit() {
-  if (window.pywebview?.api) { window.pywebview.api.quit(); return; }  // desktop window (desktop.py)
-  try { await api("/api/quit", {}); } catch (e) { toast(e.message); return; }
-  window.close();
-  document.querySelector(".topbar").remove();
-  document.getElementById("view").replaceChildren(el("div", { class: "empty" },
-    el("h2", {}, "Wnemosyne has quit"),
-    el("p", {}, "You can close this tab. Reloading the page starts the app again.")));
-}
 
 const routes = { review: mountReview, cards: mountCards, activate: mountActivate, stats: mountStats,
                  settings: mountSettings };
@@ -72,7 +60,7 @@ document.addEventListener("keydown", (e) => {
   }
   if (letterKey(e) === "q" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
     e.preventDefault();
-    if (!document.querySelector("dialog[open]")) quit();
+    if (!document.querySelector("dialog[open]")) api("/api/quit", {}).catch((e) => toast(e.message));
     return;
   }
   if (letterKey(e) !== "a" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || isTypingOrDialog(e)) return;

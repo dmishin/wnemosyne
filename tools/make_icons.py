@@ -1,4 +1,4 @@
-"""Draws the app icon (two stacked flashcards on a blue tile) as SVG, PNG and ICO.
+"""Draws the app icon (two stacked flashcards on a blue tile) as SVG (page header) and ICO (window).
 Run: python tools/make_icons.py
 """
 import os
@@ -40,7 +40,4 @@ def png(size):
 if __name__ == "__main__":
     with open(os.path.join(OUT, "icon.svg"), "w", encoding="utf-8") as f:
         f.write(SVG)
-    big = png(512)
-    big.save(os.path.join(OUT, "icon-512.png"))
-    png(192).save(os.path.join(OUT, "icon-192.png"))
-    big.save(os.path.join(OUT, "favicon.ico"), sizes=[(n, n) for n in (16, 32, 48, 256)])
+    png(512).save(os.path.join(OUT, "favicon.ico"), sizes=[(n, n) for n in (16, 32, 48, 256)])

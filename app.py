@@ -1,19 +1,25 @@
-"""WNEMOSYNE web server: Mnemosyne review, card browser and statistics.
+﻿"""Wnemosyne: review, browse, edit and activate the cards of a Mnemosyne 2.x database, in a
+desktop window (pywebview). The page talks to this Flask app over HTTP on a free local port.
 
-Runs under personal-app-hub (see ..\\hub\\APP_GUIDE.md) or directly:
-    python app.py   ->  http://localhost:8080/
+    pythonw app.py [--data DIR] [--debug]
 """
+import argparse
 import contextlib
+import ctypes
 import math
 import mimetypes
 import msvcrt
 import os
+import sys
 import threading
 
+NO_CONSOLE = sys.stdout is None     # pythonw. Checked before pywebview sets it to devnull.
+
+import webview
 from flask import Flask, abort, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
+from werkzeug.serving import make_server
 
-import hub_client_core as hubapp
 from wnem import render
 from wnem.activation import Activation, from_json
 from wnem.cardtypes import BUILTIN, editable_type
@@ -25,7 +31,7 @@ from wnem.settings import (EDITABLE, Settings, validate_scheduler, validate_sear
                            validate_tag_styles)
 from wnem.stats import Stats
 
-# The Windows registry often maps .js to text/plain; browsers then refuse ES modules.
+# The Windows registry often maps .js to text/plain; WebView2 then refuses ES modules.
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
 
@@ -34,62 +40,26 @@ STATIC = os.path.join(HERE, "static")
 
 app = Flask(__name__, static_folder=STATIC, static_url_path="/static")
 
-_lock = threading.RLock()       # one request at a time touches the database and the queue
-
-
-class InstanceLocked(Exception):
-    pass
-
-
-def lock_instance(folder):
-    """Hold a lock on <data>/instance.lock while the database is open, so that two app processes
-    (say the hub's and the desktop window's) never work on the same data folder at once. The OS
-    releases it when the process dies."""
-    f = open(os.path.join(folder, "instance.lock"), "a+b")
-    try:
-        f.seek(0)
-        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-    except OSError:
-        f.close()
-        raise InstanceLocked("The database is open in another Wnemosyne instance (the hub's or "
-                             "the desktop window). Quit that one first.") from None
-    return f
-
 
 class Session:
     """The open database, the scheduler with its in-memory queue, and the review state."""
 
-    def __init__(self):
-        self.settings = Settings()
-        self.lock = lock_instance(self.settings.folder)
-        try:
-            self.db = Database(self.settings.ensure_db(), self.settings["max_ret_reps_since_lapse"])
-        except BaseException:
-            self.lock.close()
-            raise
-        self.scheduler = SM2Scheduler(self.db, self.settings)
-        self.rc = ReviewController(self.db, self.scheduler, self.settings["machine_id"])
-
-    def close(self):
-        self.db.close()
-        self.lock.close()
+    def __init__(self, settings):
+        self.settings = settings
+        self.db = Database(settings.ensure_db(), settings["max_ret_reps_since_lapse"])
+        self.scheduler = SM2Scheduler(self.db, settings)
+        self.rc = ReviewController(self.db, self.scheduler, settings["machine_id"])
 
 
-_session = None
-
-
-def session():
-    """Open the database on first use (keeps /health fast). Call with _lock held."""
-    global _session
-    if _session is None:
-        _session = Session()
-    return _session
+S = None                        # the Session, opened by main() before the window
+window = None
+_lock = threading.RLock()       # one request at a time touches the database and the queue
 
 
 @contextlib.contextmanager
 def locked():
     with _lock:
-        yield session()
+        yield S
 
 
 @contextlib.contextmanager
@@ -108,19 +78,10 @@ def body():
     return request.get_json(force=True) or {}
 
 
-@app.after_request
-def no_cache_api(resp):
-    if request.path.startswith("/api/"):
-        resp.headers["Cache-Control"] = "no-store"
-    return resp
-
-
 @app.errorhandler(Exception)
 def api_error(e):
     if isinstance(e, HTTPException):
         return e
-    if isinstance(e, InstanceLocked):
-        return jsonify(error=str(e)), 409
     if isinstance(e, Duplicates):
         return jsonify(error=str(e), duplicates=e.facts), 409
     if isinstance(e, (EditError, ValueError)):
@@ -129,32 +90,16 @@ def api_error(e):
     return jsonify(error=f"{type(e).__name__}: {e}"), 500
 
 
-@app.get("/health")
-def health():
-    return "ok"
-
-
-@app.post("/api/quit")
-def quit_app():
-    """Exit the server. Every change is already committed; under the hub the next
-    request starts the app again."""
-    def exit_soon():
-        with _lock:                 # wait for a request that is writing
-            if _session is not None:
-                _session.close()
-            os._exit(0)
-    threading.Timer(0.3, exit_soon).start()
-    return jsonify(ok=True)
-
-
 @app.get("/")
 def index():
     return send_from_directory(STATIC, "index.html")
 
 
-@app.get("/favicon.ico")
-def favicon():
-    return send_from_directory(STATIC, "favicon.ico")
+@app.post("/api/quit")
+def quit_app():
+    """Ctrl+Q: close the window; main() then closes the database and exits."""
+    threading.Timer(0.1, window.destroy).start()
+    return jsonify(ok=True)
 
 
 # Review.
@@ -198,9 +143,7 @@ def review_grade():
     b = body()
     with locked() as s:         # grade_answer commits
         try:
-            last_rep = b.get("last_rep")
-            s.rc.grade_answer(int(b["grade"]), b.get("card_id"),
-                              None if last_rep is None else int(last_rep))
+            s.rc.grade_answer(int(b["grade"]), b.get("card_id"))
         except StaleCard as e:
             return jsonify(review_json(s) | {"error": str(e)}), 409
         return jsonify(review_json(s))
@@ -214,18 +157,6 @@ def review_undo():
             s.rc.undo()
         except NothingToUndo as e:
             return jsonify(review_json(s) | {"error": str(e)}), 409
-        return jsonify(review_json(s))
-
-
-@app.post("/api/review/reset")
-def review_reset():
-    """Rebuild the queue, e.g. after the database was changed elsewhere."""
-    with locked() as s:
-        s.rc.forget_undo()
-        s.scheduler.reset()
-        s.rc.learning_ahead = False
-        s.rc.reload_counters()
-        s.rc.show_new_question()
         return jsonify(review_json(s))
 
 
@@ -427,8 +358,58 @@ def media(path):
     return send_from_directory(folder, path)
 
 
+def lock_instance(folder):
+    """Lock <data>/instance.lock, so that a second start does not open the same database.
+    The OS releases the lock when the process ends. Returns the open file, or None."""
+    f = open(os.path.join(folder, "instance.lock"), "a+b")
+    try:
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        return f
+    except OSError:
+        f.close()
+        return None
+
+
+def message(text):
+    ctypes.windll.user32.MessageBoxW(None, text, "Wnemosyne", 0x10)
+
+
+def main():
+    global S, window
+    p = argparse.ArgumentParser(description="Wnemosyne in a desktop window.")
+    p.add_argument("--data", default=os.path.join(HERE, "data"),
+                   help="folder of settings.json and the working database (default: ./data)")
+    p.add_argument("--debug", action="store_true", help="web inspector (F12), log to console")
+    args = p.parse_args()
+    data = os.path.abspath(args.data)
+    os.makedirs(data, exist_ok=True)
+    if NO_CONSOLE:
+        sys.stdout = sys.stderr = open(os.path.join(data, "wnemosyne.log"), "a",
+                                       encoding="utf-8", buffering=1)
+    lock = lock_instance(data)
+    if lock is None:
+        return message("Wnemosyne is already running.")
+    try:
+        S = Session(Settings(data))
+    except Exception as e:
+        return message(f"Cannot open the database:\n\n{e}")
+
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/"
+    print(f"Wnemosyne on {url} (data: {data})", flush=True)
+    # Own taskbar button and icon, not Python's.
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("wnemosyne")
+    window = webview.create_window("Wnemosyne", url,
+                                   width=1200, height=850, min_size=(700, 500),
+                                   text_select=True, zoomable=True)
+    webview.start(private_mode=False, storage_path=os.path.join(data, "webview"),
+                  icon=os.path.join(STATIC, "favicon.ico"), debug=args.debug)
+    with _lock:                     # let a request in progress finish; all is committed
+        S.db.close()
+    os._exit(0)                     # do not wait for the server thread or pythonnet
+
+
 if __name__ == "__main__":
-    hubapp.utf8_output()
-    opts = hubapp.options(600, data_dir=None)  # --port, --idle; data: wnem/settings.py
-    print(f"wnemosyne on http://{opts.host}:{opts.port}/ (data: {Settings().folder})", flush=True)
-    hubapp.serve(app, opts)
+    main()

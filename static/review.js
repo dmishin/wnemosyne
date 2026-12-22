@@ -39,7 +39,7 @@ export function mountReview(view) {
       data = await api(path, body);
     } catch (e) {
       toast(e.message);
-      if (e.status !== 409) return;     // 409: graded a stale card; the reply is the current state
+      if (e.status !== 409) return;     // 409: not the current card; the reply is the current state
       data = e.data;
     } finally {
       busy = false;
@@ -49,8 +49,7 @@ export function mountReview(view) {
   }
 
   const show = () => call("/api/review/show", {});
-  const grade = (g) => call("/api/review/grade", {
-    grade: g, card_id: data.card.id, last_rep: data.card.last_rep });
+  const grade = (g) => call("/api/review/grade", { grade: g, card_id: data.card.id });
   const undo = () => call("/api/review/undo", {});
   const undoButton = () => data.can_undo
     ? el("button", { class: "link", title: "Take back the last grade and grade the card again",

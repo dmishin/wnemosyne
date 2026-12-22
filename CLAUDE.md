@@ -1,8 +1,8 @@
 # WNEMOSYNE
 
 A web port of the PyQt app Mnemosyne 2.9 (spaced repetition flashcards). It works on the **same SQLite
-database format**. The UI is rewritten for the browser. The app is a small web server written for
-personal-app-hub (`..\hub\APP_GUIDE.md`).
+database format**. The UI is rewritten as a web page, shown in a desktop window by pywebview
+(WebView2); a small Flask server on a free local port serves the page and its JSON API.
 
 ## Scope
 
@@ -71,25 +71,23 @@ which 1989 are active, and uses only card types 1 and 2.
   a parent tag is inactive (then it is deactivated, or forbidden where forbidden tags are used). A
   deleted tag is removed from all criteria. Each criterion change is logged as EDITED_CRITERION.
 - **Never change the schema.** Write only what Mnemosyne itself writes for these operations.
-- **Commit after every grade**, because the hub can kill the app at any moment.
-- **Never open a database the desktop Mnemosyne has open.** By default the app works on its own copy in
-  `APP_DATA_DIR`. The default `source_db` is the user's real database,
+- **Commit after every grade**, so that a crash or a killed process loses nothing.
+- **Never open a database the desktop Mnemosyne has open.** The app works on its own copy in the data
+  folder. The default `source_db` is the user's real database,
   `C:\Users\dim\Dropbox\Lang\mnemosyne.db` (often open in the desktop app; it is only copied, with its
   `-journal`, and the copy is rolled back and checked).
-- **One app process per data folder.** Opening the Session locks `<data>/instance.lock`
-  (`msvcrt.locking`, released by the OS when the process dies); a second process gets
-  `InstanceLocked` → 409. This keeps the hub's instance and the desktop window apart.
+- **One app process per data folder.** `main()` locks `<data>/instance.lock` (`msvcrt.locking`,
+  released by the OS when the process ends); a second start shows "already running" and exits.
 
 ## Architecture
 
 ```
-app.py              Flask app: thin routes, hub_client_core options()/serve(), idle 600 s; Session (db, scheduler,
-                    review controller) opened lazily; locked() / transaction() hold the one
-                    global lock (transaction() commits or rolls back); errors map to 400/409/500
-desktop.py          pywebview launcher: own window, Flask on a free 127.0.0.1 port, no idle exit;
-                    data folder = the hub's (..\hub\data\wnemosyne) unless --data; js_api
-                    open_url (system browser, used by search.js) and quit (Ctrl+Q, app.js)
-wnem/settings.py    APP_DATA_DIR/settings.json: db path, source db, scheduler config (Mnemosyne defaults), tag_styles,
+app.py              main(): --data (default ./data), instance lock, Session (db, scheduler, review
+                    controller) opened before the window, Flask on a free 127.0.0.1 port in a
+                    thread, pywebview window; when it closes, close the db and exit.
+                    Thin routes; locked() / transaction() hold the one global lock
+                    (transaction() commits or rolls back); errors map to 400/409/500
+wnem/settings.py    <data>/settings.json: db path, source db, scheduler config (Mnemosyne defaults), tag_styles,
                     search_engines
 wnem/db.py          sqlite3 access: Card dataclass, queue queries, counters, card list / detail
                     queries, tags, log rows and event types, rand_uuid, EditError
@@ -109,7 +107,6 @@ tests/              pytest; fixtures use a temp copy of a small generated DB (an
 ```
 
 API:
-- `GET /health`
 - `GET /api/review`: state, card (question HTML, plus answer HTML once shown) and counters.
   It has no DB side effects; building the queue in memory is allowed.
 - `POST /api/review/show`: show the answer, or start learn ahead in the SELECT AHEAD state.
@@ -144,30 +141,31 @@ API:
   `%s` in the URL = the selected text). `POST /api/settings {scheduler, tag_styles, search_engines}`:
   validated; a scheduler change rebuilds the review queue.
 - `POST /api/preview {card_type_id, fields}`: the rendered cards of a fact, nothing saved.
-- `POST /api/quit`: exit the server (Quit button, Ctrl+Q); the page then tries `window.close()`.
+- `POST /api/quit`: close the window (Ctrl+Q); the app then exits.
 - `GET /media/<path>`: a file from the `<db>_media` folder.
 
-## Hub contract (from APP_GUIDE.md)
+## Desktop window (pywebview)
 
-- Listen on `127.0.0.1:$PORT`. Without the hub the app uses port 8080, or `--port`. Startup comes from
-  `hub_client_core` (../hubapp-core, installed with `pip install -e`).
-- Data lives in `APP_DATA_DIR`. Without the hub it is `./data`.
-- `hubapp.toml` tells the hub how to run the app: `ready_path = "/health"`, static files. Answer quickly: the database is opened lazily.
-- GET must not change anything important, because the hub retries GET once.
-- Exits after 600 idle seconds (`--idle`, 0: never). The app may be killed at any time, so there is no reliance on exit handlers.
-- The hub serves `/static/*` itself (`static_dir` = `static/`), even while the app is stopped; these
-  requests do not reach the app or reset its idle timer. The page, `/api/*` and `/media/*` come from
-  the app. Run without the hub, the app serves `static/` too; on this machine the Windows registry maps
-  `.js` to `text/plain`, so app.py fixes the types with `mimetypes.add_type`.
+- The page and the server live and die together: one window, one process, no idle exit.
+- `window.open` (word search) opens the system browser: pywebview's default
+  `OPEN_EXTERNAL_LINKS_IN_BROWSER`. The page has no pywebview-specific code.
+- `text_select=True` (pywebview disables selection by default; word search needs it),
+  `private_mode=False` with the WebView2 profile in `<data>/webview` (localStorage: night mode).
+- Under `pythonw` output goes to `<data>/wnemosyne.log`. `NO_CONSOLE` is checked before
+  `import webview`, which replaces a missing stdout with devnull.
+- On this machine the Windows registry maps `.js` to `text/plain`, so app.py fixes the types with
+  `mimetypes.add_type` (WebView2 refuses ES modules otherwise).
+- Window icon: `static/favicon.ico` (`webview.start(icon=)`), with its own AppUserModelID so that
+  the taskbar does not group it with Python.
 
 ## Conventions
 
 - Use the system Python 3.13 (`python.exe`), with no virtualenv. The only dependencies are Flask and
-  hub-client-core, plus pywebview for desktop.py; pytest is for the tests.
+  pywebview; pytest is for the tests.
 - Run tests: `python -m pytest -q`
-- Run directly: `python app.py`, then open http://localhost:8080/
-- Desktop window: `pythonw desktop.py` (log in `<data>/desktop.log`, WebView2 profile in `<data>/webview`)
-- Settings: `data/settings.json` (or `APP_DATA_DIR/settings.json`). `source_db` is copied to
+- Run: `pythonw app.py` (`python app.py --debug` for a console and the web inspector, F12). The log
+  line gives the server's URL, for trying the API with curl while the window is open.
+- Settings: `data/settings.json` (or `<--data>/settings.json`). `source_db` is copied to
   `db_path`, together with its `_media` folder, on the first run if `db_path` does not exist.
 - Private project: no work tracking.
 - Letter shortcuts use `letterKey(e)` (util.js), so that they work in non-Latin layouts.
@@ -177,7 +175,7 @@ API:
 
 - [x] 0. git init, .gitignore
 - [x] 1. This spec
-- [x] A. Skeleton: app.py, settings + first-run DB copy, /health, static shell, icons, README
+- [x] A. Skeleton: app.py, settings + first-run DB copy, static shell, icons, README
 - [x] B. DB + SM2 scheduler + review controller port, with pytest (grade transitions, queue stages,
       noise, midnight_UTC/adjusted_now, log row format)
 - [x] C. Review UI: keys 0–5, space/enter = show; counters; learn-ahead prompt; media
@@ -192,12 +190,11 @@ API:
 - [x] E. Statistics (`#/stats`): KPI tiles; schedule (past as recorded + next N days), reviews,
       retention, cards learned and added per day over 7–365 days; grades and easiness for all /
       active / a tag. Hand-written SVG charts with hover tooltips and a table view per chart
-- [x] F. Registered in `..\hub\apps.toml` as `[apps.wnemosyne]`. Under the hub the data
-      is in `..\hub\data\wnemosyne`.
+- [x] F. Ran under personal-app-hub until 2026-12; then a desktop app (pywebview), without the
+      hub. The hub's data folder was `..\hub\data\wnemosyne`.
 
 ### Verification
 - `python -m pytest -q` passes.
-- Review a few cards at http://localhost:8080. Then check in sqlite that `cards.grade`, `next_rep` and
+- Review a few cards in the window. Then check in sqlite that `cards.grade`, `next_rep` and
   `last_rep` changed and that new `log` rows have event_type 9.
 - Compare the counters with Mnemosyne 2.9 (`run.bat`) on another copy of the same database.
-- After F: http://wnemosyne.localhost:8000/ starts the app, and the log is `logs/wnemosyne.log`.
