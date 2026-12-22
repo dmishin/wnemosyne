@@ -1,6 +1,6 @@
 """WNEMOSYNE web server: Mnemosyne review, card browser and statistics.
 
-Runs under personal-app-hub (see ..\\personal-app-hub\\APP_GUIDE.md) or directly:
+Runs under personal-app-hub (see ..\\hub\\APP_GUIDE.md) or directly:
     python app.py   ->  http://localhost:8080/
 """
 import contextlib
