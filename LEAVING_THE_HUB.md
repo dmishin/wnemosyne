@@ -1,11 +1,11 @@
 # Leaving the hub: from a hub app to a desktop app
 
-How to turn an app written for the hub ([../hub/APP_GUIDE.md](../hub/APP_GUIDE.md)) into a plain desktop app: the
+How to turn an app written for the hub ([../apps/hub/APP_GUIDE.md](../apps/hub/APP_GUIDE.md)) into a plain desktop app: the
 same Flask server and web page, shown in its own window by [pywebview](https://pywebview.flowrl.com/)
 (WebView2 on Windows). The page keeps talking to the server over HTTP, so the API, the static files
-and the tests stay as they are. Done first for this app, `app-wnemosyne` (December 2026); its [app.py](app.py) is
-the worked example. Then for `app-axvlediani`, `app-comiclib` and `app-medialib`, which share
-[desktop.py](../app-comiclib/desktop.py): the code below as a module (folders, settings.json, lock,
+and the tests stay as they are. Done first for this app, `wnemosyne` (December 2026); its [app.py](app.py) is
+the worked example. Then for `axvlediani`, `comiclib` and `medialib`, which share
+[desktop.py](../comiclib/desktop.py): the code below as a module (folders, settings.json, lock,
 window, same-origin check, `window.prefs`). Copy it for the next app.
 
 ## When it fits
