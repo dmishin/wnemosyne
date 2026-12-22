@@ -17,7 +17,11 @@ In scope:
   but forbidden tags), live count, apply; save, load, rename and delete named sets.
 - **Viewing statistics:** schedule, grades, easiness, cards learned and retention.
 - **Settings page:** database paths (with copy), scheduler options, and custom CSS per tag for
-  the card text (stored in settings.json as `tag_styles`, never in the database).
+  the card text (stored in settings.json as `tag_styles`, never in the database), and web search
+  engines (`search_engines`).
+- **Word search:** selecting text in any question or answer box pops up "Search in…" with the
+  engines for the card's tags (an engine without tags is for all cards; a tag covers its subtags);
+  an item opens the engine in a new tab.
 
 Out of scope: card type management and changing a card's type; cloze and user-defined card types
 (they are shown, but cannot be added or edited); uploading media; import and export; sync; plugins; science logs; LaTeX; the
@@ -79,7 +83,8 @@ which 1989 are active, and uses only card types 1 and 2.
 app.py              Flask app: thin routes, hub_client_core options()/serve(), idle 600 s; Session (db, scheduler,
                     review controller) opened lazily; locked() / transaction() hold the one
                     global lock (transaction() commits or rolls back); errors map to 400/409/500
-wnem/settings.py    APP_DATA_DIR/settings.json: db path, source db, scheduler config (Mnemosyne defaults), tag_styles
+wnem/settings.py    APP_DATA_DIR/settings.json: db path, source db, scheduler config (Mnemosyne defaults), tag_styles,
+                    search_engines
 wnem/db.py          sqlite3 access: Card dataclass, queue queries, counters, card list / detail
                     queries, tags, log rows and event types, rand_uuid, EditError
 wnem/scheduler.py   SM2 port; queue kept in memory (rebuilt after restart, as Mnemosyne does on load)
@@ -92,7 +97,7 @@ wnem/activation.py  all criterion logic: stored form, is_active, new / deleted t
                     criterion and saved sets; applying a criterion to all cards
 wnem/stats.py       statistics as JSON series (one bucketed log scan per request)
 static/             index.html + ES modules (app.js router, util.js, review.js, cards.js, editor.js,
-                    activate.js, quickset.js, stats.js, settings.js),
+                    activate.js, quickset.js, stats.js, settings.js, search.js = word search menu),
                     style.css, icons (made by tools/make_icons.py), manifest.json
 tests/              pytest; fixtures use a temp copy of a small generated DB (and the sample DB if present)
 ```
@@ -129,7 +134,8 @@ API:
   with `added_before` / `learned_before` as bases for cumulative lines; `scheduled_future` = today
   (all due, overdue included) and the next `days` days; `grades` (-1..5) and `easiness` (24 bins from 1.3) for the `cards` filter
   (a tag includes its subtags).
-- `GET /api/settings`: paths, scheduler options, `tag_styles`. `POST /api/settings {scheduler, tag_styles}`:
+- `GET /api/settings`: paths, scheduler options, `tag_styles`, `search_engines` (`[{name, url, tags}]`,
+  `%s` in the URL = the selected text). `POST /api/settings {scheduler, tag_styles, search_engines}`:
   validated; a scheduler change rebuilds the review queue.
 - `POST /api/preview {card_type_id, fields}`: the rendered cards of a fact, nothing saved.
 - `POST /api/quit`: exit the server (Ctrl+Q, and the hub's Stop); the page then tries `window.close()`.

@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from wnem.settings import validate_scheduler, validate_tag_styles
+from wnem.settings import validate_scheduler, validate_search_engines, validate_tag_styles
 
 
 @pytest.fixture
@@ -36,6 +36,32 @@ def test_validators():
     for bad in ({"ja": "} body { color: red"}, {"ja": "a {"}, {"ja": "</style>"}):
         with pytest.raises(ValueError):
             validate_tag_styles(bad)
+
+
+def test_validate_search_engines():
+    assert validate_search_engines([
+        {"name": " G ", "url": " https://g.com/?q=%s ", "tags": [" ja ", "__UNTAGGED__", "", "ja"]},
+        {"name": "W", "url": "http://w.org/%s", "tags": "a, b::c"},
+        {"name": "X", "url": "https://x/%s"}]) == [
+        {"name": "G", "url": "https://g.com/?q=%s", "tags": ["ja"]},
+        {"name": "W", "url": "http://w.org/%s", "tags": ["a", "b::c"]},
+        {"name": "X", "url": "https://x/%s", "tags": []}]
+    for bad in ({}, ["x"], [{"name": "", "url": "https://x/%s"}],
+                [{"name": "a", "url": "https://x/"}], [{"name": "a", "url": "javascript:%s"}],
+                [{"name": "a", "url": "https://x/%s", "tags": 3}]):
+        with pytest.raises(ValueError):
+            validate_search_engines(bad)
+
+
+def test_search_engines_roundtrip(client):
+    engines = client.get("/api/settings").get_json()["search_engines"]
+    assert engines[0]["name"] == "Google" and any("日本語" in e["tags"] for e in engines)
+    new = [{"name": "Jisho", "url": "https://jisho.org/search/%s", "tags": ["lang::ja"]}]
+    assert client.post("/api/settings", json={"search_engines": new}).status_code == 200
+    assert client.get("/api/settings").get_json()["search_engines"] == new
+    assert client.post("/api/settings", json={"search_engines": []}).get_json()["search_engines"] == []
+    assert client.post("/api/settings", json={"search_engines": [{"name": "a", "url": "x"}]}) \
+        .status_code == 400
 
 
 def test_settings_roundtrip(client, builder):

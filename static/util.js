@@ -103,8 +103,28 @@ export function applyTagStyles(styles) {
   sheet.textContent = names.map((n) => `.qa.${tagStyleClass.get(n)} {\n${styles[n]}\n}`).join("\n");
 }
 
-export async function loadTagStyles() {
-  try { applyTagStyles((await api("/api/settings")).tag_styles); } catch { /* keep going */ }
+// Web search engines for a selected word (settings.search_engines): [{name, url, tags}].
+let searchEngines = [];
+export function applySearchEngines(list) { searchEngines = list || []; }
+
+/** The engines for a card with these tags: those for all tags, or for one of its tags or
+ * their parents (an engine for lang covers lang::ja). */
+export function enginesForTags(tags) {
+  const names = new Set();
+  for (const t of tagList(tags)) {
+    const parts = t.split("::");
+    for (let i = 1; i <= parts.length; i++) names.add(parts.slice(0, i).join("::"));
+  }
+  return searchEngines.filter((e) => !e.tags.length || e.tags.some((t) => names.has(t)));
+}
+
+/** Tag styles and search engines from the settings. */
+export async function loadCardSettings() {
+  try {
+    const s = await api("/api/settings");
+    applyTagStyles(s.tag_styles);
+    applySearchEngines(s.search_engines);
+  } catch { /* keep going */ }
 }
 
 /** Tag names from a list or the "a, b" string of cards.tags. */
@@ -128,5 +148,6 @@ export function tagClasses(tags) {
 
 /** A question or answer box with the card's tag styles. */
 export function qaBox(kind, html, tags, extra = "") {
-  return el("div", { class: `qa ${kind} ${tagClasses(tags)} ${extra}`.trim(), html: html || "&nbsp;" });
+  return el("div", { class: `qa ${kind} ${tagClasses(tags)} ${extra}`.trim(), html: html || "&nbsp;",
+    "data-tags": tagList(tags).join("\n") });
 }

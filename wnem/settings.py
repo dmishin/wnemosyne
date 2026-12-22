@@ -28,6 +28,21 @@ DEFAULTS = {
     # Custom CSS per tag for the card text: {tag name: css}. A tag's style also applies to
     # its subtags (lang::ja gets the style of lang).
     "tag_styles": {},
+    # Web search for a word selected in a card: [{name, url with %s, tags}]. Empty tags: all
+    # cards; a tag also covers its subtags. The order is the order in the menu.
+    "search_engines": [
+        {"name": "Google", "url": "https://www.google.com/search?q=%s", "tags": []},
+        {"name": "Wikipedia", "url": "https://en.wikipedia.org/w/index.php?search=%s", "tags": []},
+        {"name": "Wiktionary", "url": "https://en.wiktionary.org/wiki/Special:Search?search=%s",
+         "tags": []},
+        {"name": "Jisho", "url": "https://jisho.org/search/%s", "tags": ["日本語"]},
+        {"name": "Kakijun (stroke order)",
+         "url": "https://kakijun.jp/main/u_kensaku.php?kjonesearchtext=%s", "tags": ["日本語"]},
+        {"name": "Weblio", "url": "https://www.weblio.jp/content/%s", "tags": ["日本語"]},
+        {"name": "Google Translate", "url": "https://translate.google.com/?sl=ka&tl=en&text=%s",
+         "tags": ["ge"]},
+        {"name": "Glosbe", "url": "https://glosbe.com/ka/en/%s", "tags": ["ge"]},
+    ],
 }
 
 # Scheduler settings the settings page may change: (type, minimum, maximum).
@@ -82,6 +97,32 @@ def validate_tag_styles(styles):
     return out
 
 
+def validate_search_engines(engines):
+    """Checked copy of [{name, url, tags}]. Raises ValueError."""
+    if not isinstance(engines, list):
+        raise ValueError("search_engines must be a list")
+    out = []
+    for e in engines:
+        if not isinstance(e, dict):
+            raise ValueError("Each search engine must be an object")
+        name = str(e.get("name") or "").strip()
+        url = str(e.get("url") or "").strip()
+        if not name:
+            raise ValueError("A search engine has no name")
+        if not url.lower().startswith(("http://", "https://")):
+            raise ValueError(f"The URL of '{name}' must start with http:// or https://")
+        if "%s" not in url:
+            raise ValueError(f"The URL of '{name}' must contain %s for the searched word")
+        tags = e.get("tags") or []
+        if isinstance(tags, str):
+            tags = tags.split(",")
+        if not isinstance(tags, list):
+            raise ValueError(f"The tags of '{name}' must be a list")
+        tags = [t for t in (str(t).strip() for t in tags) if t and t != "__UNTAGGED__"]
+        out.append({"name": name, "url": url, "tags": list(dict.fromkeys(tags))})
+    return out
+
+
 def data_dir():
     d = os.environ.get("APP_DATA_DIR") or os.path.join(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))), "data")
@@ -105,7 +146,7 @@ class Settings(dict):
     def save(self):
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(dict(self), f, indent=2)
+            json.dump(dict(self), f, indent=2, ensure_ascii=False)
         os.replace(tmp, self.path)
 
     def db_path(self):

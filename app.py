@@ -20,7 +20,8 @@ from wnem.db import Database
 from wnem.edit import Duplicates, EditError, Editor
 from wnem.review import NothingToUndo, ReviewController, StaleCard
 from wnem.scheduler import DAY, SM2Scheduler
-from wnem.settings import EDITABLE, Settings, validate_scheduler, validate_tag_styles
+from wnem.settings import (EDITABLE, Settings, validate_scheduler, validate_search_engines,
+                           validate_tag_styles)
 from wnem.stats import Stats
 
 # The Windows registry often maps .js to text/plain; browsers then refuse ES modules.
@@ -346,7 +347,8 @@ def settings_json(st):
                       "source_db": st.get("source_db"),
                       "settings_file": os.path.abspath(st.path)},
             "scheduler": {k: st.get(k) for k in EDITABLE},
-            "tag_styles": st.get("tag_styles") or {}}
+            "tag_styles": st.get("tag_styles") or {},
+            "search_engines": st.get("search_engines") or []}
 
 
 @app.get("/api/settings")
@@ -360,12 +362,15 @@ def settings_set():
     b = body()
     sched = validate_scheduler(b.get("scheduler") or {})
     styles = validate_tag_styles(b["tag_styles"]) if "tag_styles" in b else None
+    engines = validate_search_engines(b["search_engines"]) if "search_engines" in b else None
     with locked() as s:
         st = s.settings
         changed = {k: v for k, v in sched.items() if st.get(k) != v}
         st.update(changed)
         if styles is not None:
             st["tag_styles"] = styles
+        if engines is not None:
+            st["search_engines"] = engines
         st.save()
         if changed:             # the scheduler reads the settings; rebuild its queue
             s.rc.reset_but_try_to_keep_current_card()

@@ -352,3 +352,22 @@ button.link.danger { color: var(--g0); }
 .preview-card .label { margin: .6rem 0 .3rem; }
 .chart-avg { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
 .chart-avg b { color: var(--text); font-weight: 600; }
+
+/* Search engines (settings) and the word search menu. */
+.engine { display: grid; grid-template-columns: 10rem 1fr 11rem auto; gap: .4rem; align-items: center;
+  padding: .3rem 0; border-top: 1px solid var(--line); }
+.engine input { min-width: 0; }
+.engine-buttons { display: flex; gap: .2rem; }
+@media (max-width: 760px) {
+  .engine { grid-template-columns: 1fr 1fr; }
+  .engine input:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+}
+.search-menu { position: fixed; inset: auto; margin: 0; padding: .3rem 0; min-width: 11rem; max-width: 22rem;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgba(0,0,0,.18); font-size: .9rem; }
+.search-head { padding: .2rem .7rem .3rem; color: var(--muted); font-size: .8rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search-head b { color: var(--text); font-weight: 600; }
+.search-menu button { display: block; width: 100%; text-align: left; border: 0; background: none;
+  color: inherit; padding: .3rem .7rem; font: inherit; cursor: pointer; }
+.search-menu button:hover, .search-menu button:focus-visible { background: var(--bg); color: var(--accent); }

@@ -1,5 +1,7 @@
-// Settings: database location, scheduler options and custom card styles per tag.
-import { api, applyTagStyles, el, loadTagStyles, qaBox, setCounters, toast } from "./util.js";
+// Settings: database location, scheduler options, custom card styles per tag and web search
+// engines for selected words.
+import { api, applySearchEngines, applyTagStyles, el, loadCardSettings, qaBox, setCounters, toast }
+  from "./util.js";
 
 const SCHED = [
   ["day_starts_at", "New day starts at", "hour", "Hour (0–23) when a new day starts."],
@@ -28,7 +30,8 @@ export function mountSettings(view) {
       el("h2", {}, "Settings"),
       databaseSection(s.paths),
       schedulerSection(s.scheduler),
-      tagStylesSection(s.tag_styles));
+      tagStylesSection(s.tag_styles),
+      searchEnginesSection(s.search_engines));
   }
 
   const post = (body) => api("/api/settings", body);
@@ -180,8 +183,71 @@ export function mountSettings(view) {
         el("span", { class: "spacer" }), saveBtn));
   }
 
+  // Search engines.
+  function searchEnginesSection(engines) {
+    const list = el("div", { class: "engines" });
+    const saveBtn = el("button", { class: "primary", disabled: true }, "Save engines");
+    const changed = () => (saveBtn.disabled = false);
+    const datalist = el("datalist", { id: "engine-tags" });
+    api("/api/tags").then((tags) => datalist.replaceChildren(...tags
+      .filter((t) => t.name !== "__UNTAGGED__").map((t) => el("option", { value: t.name }))));
+    let rows = [];
+
+    function addRow(e = { name: "", url: "", tags: [] }) {
+      const row = {};
+      row.name = el("input", { type: "text", value: e.name, placeholder: "Name", oninput: changed });
+      row.url = el("input", { type: "text", value: e.url, spellcheck: "false",
+        placeholder: "https://example.com/search?q=%s", oninput: changed });
+      row.tags = el("input", { type: "text", value: e.tags.join(", "), list: "engine-tags",
+        placeholder: "All tags", title: "Tags, separated by commas; empty: all cards",
+        oninput: changed });
+      const move = (d) => {
+        const i = rows.indexOf(row), j = i + d;
+        if (j < 0 || j >= rows.length) return;
+        [rows[i], rows[j]] = [rows[j], rows[i]];
+        list.replaceChildren(...rows.map((r) => r.box));
+        changed();
+      };
+      row.box = el("div", { class: "engine" }, row.name, row.url, row.tags,
+        el("div", { class: "engine-buttons" },
+          el("button", { class: "link", title: "Move up", onclick: () => move(-1) }, "↑"),
+          el("button", { class: "link", title: "Move down", onclick: () => move(1) }, "↓"),
+          el("button", { class: "link danger", title: "Remove this engine", onclick: () => {
+            rows.splice(rows.indexOf(row), 1); row.box.remove(); changed();
+          } }, "Remove")));
+      rows.push(row);
+      list.append(row.box);
+      return row;
+    }
+
+    for (const e of engines) addRow(e);
+    saveBtn.onclick = async () => {
+      const body = rows
+        .map((r) => ({ name: r.name.value.trim(), url: r.url.value.trim(),
+                       tags: r.tags.value.split(",").map((t) => t.trim()).filter(Boolean) }))
+        .filter((e) => e.name || e.url);
+      try {
+        const s = await post({ search_engines: body });
+        applySearchEngines(s.search_engines);
+        saveBtn.disabled = true;
+        toast("Search engines saved.");
+      } catch (e) { toast(e.message); }
+    };
+    return el("section", { class: "panel" },
+      el("h3", {}, "Search engines"),
+      el("p", { class: "help" },
+        "Select a word in a card's question or answer to search it with these engines. ",
+        el("code", {}, "%s"), " in the URL is replaced by the selected text. Tags limit an engine to ",
+        "cards with one of them (", el("code", {}, "lang"), " covers ", el("code", {}, "lang::ja"),
+        "); without tags it is offered on every card. The menu lists the engines in this order."),
+      list, datalist,
+      el("div", { class: "panel-buttons" },
+        el("button", { onclick: () => { addRow().name.focus(); changed(); } }, "+ Add engine"),
+        el("span", { class: "spacer" }), saveBtn));
+  }
+
   return () => {
     alive = false;
-    if (saved) applyTagStyles(saved); else loadTagStyles();   // drop unsaved drafts
+    if (saved) applyTagStyles(saved); else loadCardSettings();   // drop unsaved drafts
   };
 }

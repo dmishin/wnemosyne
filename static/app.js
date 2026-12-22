@@ -6,7 +6,8 @@ import { mountActivate } from "./activate.js";
 import { mountSettings } from "./settings.js";
 import { openEditor } from "./editor.js";
 import { openQuickSets } from "./quickset.js";
-import { api, el, isTypingOrDialog, letterKey, loadTagStyles, toast } from "./util.js";
+import { api, el, isTypingOrDialog, letterKey, loadCardSettings, toast } from "./util.js";
+import { installWordSearch } from "./search.js";
 
 // Stop the server, then close the window. Browsers let a page close only a window that a
 // script opened or that has a single history entry; otherwise a "closed" screen stays.
@@ -77,4 +78,5 @@ document.addEventListener("keydown", (e) => {
   e.preventDefault();
   openEditor({ mode: "add" });
 });
-loadTagStyles().then(route);
+installWordSearch();
+loadCardSettings().then(route);
