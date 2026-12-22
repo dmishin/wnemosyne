@@ -147,6 +147,8 @@ API:
 ## Desktop window (pywebview)
 
 - The page and the server live and die together: one window, one process, no idle exit.
+- `same_origin_only()` refuses host names other than 127.0.0.1/localhost (DNS rebinding) and
+  writes whose `Origin` is another site: any page in the user's browser can reach the port.
 - `window.open` (word search) opens the system browser: pywebview's default
   `OPEN_EXTERNAL_LINKS_IN_BROWSER`. The page has no pywebview-specific code.
 - `text_select=True` (pywebview disables selection by default; word search needs it),

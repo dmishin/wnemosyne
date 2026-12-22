@@ -12,6 +12,7 @@ import msvcrt
 import os
 import sys
 import threading
+from urllib.parse import urlsplit
 
 NO_CONSOLE = sys.stdout is None     # pythonw. Checked before pywebview sets it to devnull.
 
@@ -76,6 +77,16 @@ def transaction():
 
 def body():
     return request.get_json(force=True) or {}
+
+
+@app.before_request
+def same_origin_only():
+    """Any web page open in a browser can send requests to 127.0.0.1. Refuse other host names
+    (DNS rebinding) and writes from pages of other sites."""
+    origin = request.headers.get("Origin")
+    if request.host.split(":")[0] not in ("127.0.0.1", "localhost") or \
+            request.method != "GET" and origin and urlsplit(origin).netloc != request.host:
+        abort(403)
 
 
 @app.errorhandler(Exception)

@@ -93,3 +93,11 @@ def test_second_start_is_refused(tmp_path):
     assert first is not None and app_module.lock_instance(str(tmp_path)) is None
     first.close()
     assert app_module.lock_instance(str(tmp_path)) is not None
+
+
+def test_other_sites_are_refused(client):
+    assert client.get("/api/settings", headers={"Host": "evil.example:80"}).status_code == 403
+    assert client.post("/api/review/show", json={},
+                       headers={"Origin": "https://evil.example"}).status_code == 403
+    assert client.post("/api/review/show", json={},
+                       headers={"Origin": "http://localhost"}).status_code == 200
