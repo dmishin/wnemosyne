@@ -27,7 +27,8 @@ the database open, the copy gets its last saved state. To use another database, 
 Mnemosyne has open. Only one Wnemosyne can run at a time. Selecting a word in a card offers
 web searches, which open in the system browser.
 
-See [CLAUDE.md](CLAUDE.md) for the design, scope and plan.
+See [CLAUDE.md](CLAUDE.md) for the design, scope and plan. [LEAVING_THE_HUB.md](LEAVING_THE_HUB.md) is a
+general guide to turning a personal-app-hub app into a desktop app like this one.
 
 ## Keys (review)
 
