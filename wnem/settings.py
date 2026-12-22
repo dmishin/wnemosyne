@@ -1,4 +1,4 @@
-"""App settings, stored as JSON in the app data folder.
+"""App settings: settings.json in the settings folder (%APPDATA%\\Wnemosyne).
 
 Scheduler keys and defaults follow libmnemosyne/configuration.py.
 """
@@ -12,7 +12,7 @@ import uuid
 DEFAULT_SOURCE_DB = "C:/Users/dim/Dropbox/Lang/mnemosyne.db"
 
 DEFAULTS = {
-    # Database the app works on. Relative paths are relative to the data folder.
+    # Database the app works on. Relative paths are relative to the settings folder.
     "db_path": "mnemosyne.db",
     # Copied to db_path (with its _media folder) on first run if db_path does not exist.
     "source_db": DEFAULT_SOURCE_DB,

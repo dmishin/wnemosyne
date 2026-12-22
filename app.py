@@ -1,7 +1,7 @@
 ﻿"""Wnemosyne: review, browse, edit and activate the cards of a Mnemosyne 2.x database, in a
 desktop window (pywebview). The page talks to this Flask app over HTTP on a free local port.
 
-    pythonw app.py [--data DIR] [--debug]
+    pythonw app.py [--config DIR] [--debug]
 """
 import argparse
 import contextlib
@@ -386,36 +386,45 @@ def message(text):
     ctypes.windll.user32.MessageBoxW(None, text, "Wnemosyne", 0x10)
 
 
+APP_ID = "Wnemosyne"            # folder names, and the taskbar identity (tools/make_shortcut.py)
+
+
 def main():
     global S, window
     p = argparse.ArgumentParser(description="Wnemosyne in a desktop window.")
-    p.add_argument("--data", default=os.path.join(HERE, "data"),
-                   help="folder of settings.json and the working database (default: ./data)")
+    p.add_argument("--config", help=r"settings folder (default: %%APPDATA%%\Wnemosyne); "
+                   "the log and the browser profile then go there too")
     p.add_argument("--debug", action="store_true", help="web inspector (F12), log to console")
     args = p.parse_args()
-    data = os.path.abspath(args.data)
-    os.makedirs(data, exist_ok=True)
+    # Settings roam with the user; the log and the WebView2 profile are local. The database
+    # is wherever settings.json says (db_path).
+    config = os.path.abspath(args.config or os.path.join(os.environ["APPDATA"], APP_ID))
+    local = config if args.config else os.path.join(os.environ["LOCALAPPDATA"], APP_ID)
+    os.makedirs(config, exist_ok=True)
+    os.makedirs(local, exist_ok=True)
     if NO_CONSOLE:
-        sys.stdout = sys.stderr = open(os.path.join(data, "wnemosyne.log"), "a",
+        sys.stdout = sys.stderr = open(os.path.join(local, "wnemosyne.log"), "a",
                                        encoding="utf-8", buffering=1)
-    lock = lock_instance(data)
+    lock = lock_instance(config)
     if lock is None:
         return message("Wnemosyne is already running.")
     try:
-        S = Session(Settings(data))
+        settings = Settings(config)
+        S = Session(settings)
     except Exception as e:
         return message(f"Cannot open the database:\n\n{e}")
 
     server = make_server("127.0.0.1", 0, app, threaded=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}/"
-    print(f"Wnemosyne on {url} (data: {data})", flush=True)
+    print(f"Wnemosyne on {url} (settings: {settings.path}, database: {settings.db_path()})",
+          flush=True)
     # Own taskbar button and icon, not Python's.
-    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("wnemosyne")
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
     window = webview.create_window("Wnemosyne", url,
                                    width=1200, height=850, min_size=(700, 500),
                                    text_select=True, zoomable=True)
-    webview.start(private_mode=False, storage_path=os.path.join(data, "webview"),
+    webview.start(private_mode=False, storage_path=os.path.join(local, "webview"),
                   icon=os.path.join(STATIC, "favicon.ico"), debug=args.debug)
     with _lock:                     # let a request in progress finish; all is committed
         S.db.close()

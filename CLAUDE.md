@@ -72,22 +72,22 @@ which 1989 are active, and uses only card types 1 and 2.
   deleted tag is removed from all criteria. Each criterion change is logged as EDITED_CRITERION.
 - **Never change the schema.** Write only what Mnemosyne itself writes for these operations.
 - **Commit after every grade**, so that a crash or a killed process loses nothing.
-- **Never open a database the desktop Mnemosyne has open.** The app works on its own copy in the data
-  folder. The default `source_db` is the user's real database,
+- **Never open a database the desktop Mnemosyne has open.** The app works on its own copy, `db_path`.
+  The default `source_db` is the user's real database,
   `C:\Users\dim\Dropbox\Lang\mnemosyne.db` (often open in the desktop app; it is only copied, with its
   `-journal`, and the copy is rolled back and checked).
-- **One app process per data folder.** `main()` locks `<data>/instance.lock` (`msvcrt.locking`,
+- **One app process per user.** `main()` locks `<settings folder>/instance.lock` (`msvcrt.locking`,
   released by the OS when the process ends); a second start shows "already running" and exits.
 
 ## Architecture
 
 ```
-app.py              main(): --data (default ./data), instance lock, Session (db, scheduler, review
+app.py              main(): --config (settings folder), instance lock, Session (db, scheduler, review
                     controller) opened before the window, Flask on a free 127.0.0.1 port in a
                     thread, pywebview window; when it closes, close the db and exit.
                     Thin routes; locked() / transaction() hold the one global lock
                     (transaction() commits or rolls back); errors map to 400/409/500
-wnem/settings.py    <data>/settings.json: db path, source db, scheduler config (Mnemosyne defaults), tag_styles,
+wnem/settings.py    settings.json: db path, source db, scheduler config (Mnemosyne defaults), tag_styles,
                     search_engines
 wnem/db.py          sqlite3 access: Card dataclass, queue queries, counters, card list / detail
                     queries, tags, log rows and event types, rand_uuid, EditError
@@ -152,13 +152,14 @@ API:
 - `window.open` (word search) opens the system browser: pywebview's default
   `OPEN_EXTERNAL_LINKS_IN_BROWSER`. The page has no pywebview-specific code.
 - `text_select=True` (pywebview disables selection by default; word search needs it),
-  `private_mode=False` with the WebView2 profile in `<data>/webview` (localStorage: night mode).
-- Under `pythonw` output goes to `<data>/wnemosyne.log`. `NO_CONSOLE` is checked before
+  `private_mode=False` with the WebView2 profile in `%LOCALAPPDATA%\Wnemosyne\webview` (localStorage: night mode).
+- Under `pythonw` output goes to `%LOCALAPPDATA%\Wnemosyne\wnemosyne.log`. `NO_CONSOLE` is checked before
   `import webview`, which replaces a missing stdout with devnull.
 - On this machine the Windows registry maps `.js` to `text/plain`, so app.py fixes the types with
   `mimetypes.add_type` (WebView2 refuses ES modules otherwise).
 - Window icon: `static/favicon.ico` (`webview.start(icon=)`), with its own AppUserModelID so that
-  the taskbar does not group it with Python.
+  the taskbar does not group it with Python. `tools/make_shortcut.py` makes the Start-menu
+  shortcut with the same identity (pywin32), so that a pinned button and the window are one.
 
 ## Conventions
 
@@ -167,8 +168,12 @@ API:
 - Run tests: `python -m pytest -q`
 - Run: `pythonw app.py` (`python app.py --debug` for a console and the web inspector, F12). The log
   line gives the server's URL, for trying the API with curl while the window is open.
-- Settings: `data/settings.json` (or `<--data>/settings.json`). `source_db` is copied to
-  `db_path`, together with its `_media` folder, on the first run if `db_path` does not exist.
+- Files, as Windows apps keep them: settings in `%APPDATA%\Wnemosyne\settings.json`; log and
+  WebView2 profile in `%LOCALAPPDATA%\Wnemosyne`; the database wherever `db_path` says (relative:
+  to the settings folder). `--config DIR` puts all of it in DIR (tests, trials on a copy).
+  `source_db` is copied to `db_path`, together with its `_media` folder, on the first run if
+  `db_path` does not exist. On this machine `db_path` is the database the app used under the hub,
+  `C:\Users\dim\Prog\apps\hub\data\wnemosyne\mnemosyne.db`.
 - Private project: no work tracking.
 - Letter shortcuts use `letterKey(e)` (util.js), so that they work in non-Latin layouts.
 - Commit each phase. End commit messages with the Co-Authored-By line.
@@ -193,7 +198,7 @@ API:
       retention, cards learned and added per day over 7–365 days; grades and easiness for all /
       active / a tag. Hand-written SVG charts with hover tooltips and a table view per chart
 - [x] F. Ran under personal-app-hub until 2026-12; then a desktop app (pywebview), without the
-      hub. The hub's data folder was `..\hub\data\wnemosyne`.
+      hub. Its database stayed in `..\hub\data\wnemosyne` (settings: `db_path`).
 
 ### Verification
 - `python -m pytest -q` passes.

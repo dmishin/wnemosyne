@@ -13,15 +13,17 @@ python -m pytest -q    # tests
 ```
 
 The dependencies are Flask and pywebview (`python -m pip install flask pywebview`; on Windows it
-uses the built-in WebView2), and pytest for the tests. For a shortcut, point it at
-`pythonw.exe "<this folder>\app.py"`.
+uses the built-in WebView2), and pytest for the tests. `python tools/make_shortcut.py` (needs
+pywin32) adds "Wnemosyne" to the Start menu, with its icon; pin it to the taskbar from there.
 
-On the first run the app creates `data/settings.json` (`--data DIR` for another folder). It copies
-`source_db` (by default `C:/Users/dim/Dropbox/Lang/mnemosyne.db`), together with its `_media`
-folder, to `data/mnemosyne.db`, and from then on works on that copy. If the desktop Mnemosyne has
+The settings are in `%APPDATA%\Wnemosyne\settings.json`; the log and the browser profile in
+`%LOCALAPPDATA%\Wnemosyne`. `db_path` in the settings says where the database is (by default
+`mnemosyne.db` in the settings folder). If it does not exist, the app copies `source_db` (by
+default `C:/Users/dim/Dropbox/Lang/mnemosyne.db`) there, together with its `_media` folder, and
+from then on works on that copy. If the desktop Mnemosyne has
 the database open, the copy gets its last saved state. To use another database, edit `db_path` or
 `source_db` in the settings and restart. Do not point the app at a database that the desktop
-Mnemosyne has open. Only one Wnemosyne can run per data folder. Selecting a word in a card offers
+Mnemosyne has open. Only one Wnemosyne can run at a time. Selecting a word in a card offers
 web searches, which open in the system browser.
 
 See [CLAUDE.md](CLAUDE.md) for the design, scope and plan.
