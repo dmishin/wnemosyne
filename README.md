@@ -39,3 +39,12 @@ design, scope and plan.
 
 Letter keys also work with a non-Latin keyboard layout (e.g. Russian): they then go by the
 key's position on a QWERTY keyboard.
+
+## License
+
+Wnemosyne is a modified version of parts of [Mnemosyne](https://mnemosyne-proj.org/) 2.9, by
+Peter Bienstman, Ed Bartosh and other contributors: ported to a web app by Dmitry Shintyakov, since
+December 2026. It is not an official Mnemosyne project release.
+
+Like Mnemosyne, it is under the GNU Affero General Public License v3, with Mnemosyne's extra
+provision about its name. See [LICENSE](LICENSE).

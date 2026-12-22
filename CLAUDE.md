@@ -2,7 +2,7 @@
 
 A web port of the PyQt app Mnemosyne 2.9 (spaced repetition flashcards). It works on the **same SQLite
 database format**. The UI is rewritten for the browser. The app is a small web server written for
-personal-app-hub (`..\personal-app-hub\APP_GUIDE.md`).
+personal-app-hub (`..\hub\APP_GUIDE.md`).
 
 ## Scope
 
@@ -138,13 +138,13 @@ API:
   `%s` in the URL = the selected text). `POST /api/settings {scheduler, tag_styles, search_engines}`:
   validated; a scheduler change rebuilds the review queue.
 - `POST /api/preview {card_type_id, fields}`: the rendered cards of a fact, nothing saved.
-- `POST /api/quit`: exit the server (Ctrl+Q, and the hub's Stop); the page then tries `window.close()`.
+- `POST /api/quit`: exit the server (Quit button, Ctrl+Q); the page then tries `window.close()`.
 - `GET /media/<path>`: a file from the `<db>_media` folder.
 
 ## Hub contract (from APP_GUIDE.md)
 
 - Listen on `127.0.0.1:$PORT`. Without the hub the app uses port 8080, or `--port`. Startup comes from
-  `hub_client_core` (../personal-app-hub/clientlib, installed with `pip install -e`).
+  `hub_client_core` (../hubapp-core, installed with `pip install -e`).
 - Data lives in `APP_DATA_DIR`. Without the hub it is `./data`.
 - `hubapp.toml` tells the hub how to run the app: `ready_path = "/health"`, static files. Answer quickly: the database is opened lazily.
 - GET must not change anything important, because the hub retries GET once.
@@ -185,8 +185,8 @@ API:
 - [x] E. Statistics (`#/stats`): KPI tiles; schedule (past as recorded + next N days), reviews,
       retention, cards learned and added per day over 7–365 days; grades and easiness for all /
       active / a tag. Hand-written SVG charts with hover tooltips and a table view per chart
-- [x] F. Registered in `..\personal-app-hub\apps.toml` as `[apps.wnemosyne]`. Under the hub the data
-      is in `..\personal-app-hub\data\wnemosyne`.
+- [x] F. Registered in `..\hub\apps.toml` as `[apps.wnemosyne]`. Under the hub the data
+      is in `..\hub\data\wnemosyne`.
 
 ### Verification
 - `python -m pytest -q` passes.
