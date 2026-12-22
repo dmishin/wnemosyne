@@ -178,7 +178,7 @@ API:
   to the settings folder). `--config DIR` puts all of it in DIR (tests, trials on a copy).
   `source_db` is copied to `db_path`, together with its `_media` folder, on the first run if
   `db_path` does not exist. On this machine `db_path` is the database the app used under the hub,
-  `C:\Users\dim\Prog\apps\hub\data\wnemosyne\mnemosyne.db`.
+  `%LOCALAPPDATA%\Wnemosyne\mnemosyne.db` (moved there from `..\hub\data\wnemosyne` in 2026-12).
 - Private project: no work tracking.
 - Letter shortcuts use `letterKey(e)` (util.js), so that they work in non-Latin layouts.
 - Commit each phase. End commit messages with the Co-Authored-By line.
@@ -203,7 +203,7 @@ API:
       retention, cards learned and added per day over 7–365 days; grades and easiness for all /
       active / a tag. Hand-written SVG charts with hover tooltips and a table view per chart
 - [x] F. Ran under personal-app-hub until 2026-12; then a desktop app (pywebview), without the
-      hub. Its database stayed in `..\hub\data\wnemosyne` (settings: `db_path`).
+      hub. Its database is in `%LOCALAPPDATA%\Wnemosyne` (settings: `db_path`).
 
 ### Verification
 - `python -m pytest -q` passes.
