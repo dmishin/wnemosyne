@@ -14,7 +14,8 @@ python -m pytest -q    # tests
 
 The dependencies are Flask and pywebview (`python -m pip install flask pywebview`; on Windows it
 uses the built-in WebView2), and pytest for the tests. `python tools/make_shortcut.py` (needs
-pywin32) adds "Wnemosyne" to the Start menu, with its icon; pin it to the taskbar from there.
+pywin32) adds "Wnemosyne" to the Start menu, with its icon (`--desktop`: on the desktop); pin it to the
+taskbar from there.
 
 The settings are in `%APPDATA%\Wnemosyne\settings.json`; the log and the browser profile in
 `%LOCALAPPDATA%\Wnemosyne`. `db_path` in the settings says where the database is (by default

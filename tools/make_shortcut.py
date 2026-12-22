@@ -1,7 +1,7 @@
-"""Makes the Start-menu shortcut "Wnemosyne": pythonw app.py, with the app's icon. It carries the
+"""Makes the Start-menu shortcut "Wnemosyne" (with --desktop: on the desktop): pythonw app.py, with the app's icon. It carries the
 taskbar identity that app.py gives its window, so that a pinned taskbar button and the running
 window are the same button. Run again after moving the app folder or Python.
-Run: python tools/make_shortcut.py      (needs pywin32)
+Run: python tools/make_shortcut.py [--desktop]      (needs pywin32)
 """
 import os
 import sys
@@ -15,8 +15,8 @@ APP_ID = "Wnemosyne"        # = app.APP_ID
 
 
 def main():
-    programs = shell.SHGetFolderPath(0, shellcon.CSIDL_PROGRAMS, None, 0)
-    path = os.path.join(programs, "Wnemosyne.lnk")
+    where = shellcon.CSIDL_DESKTOPDIRECTORY if "--desktop" in sys.argv else shellcon.CSIDL_PROGRAMS
+    path = os.path.join(shell.SHGetFolderPath(0, where, None, 0), "Wnemosyne.lnk")
     link = pythoncom.CoCreateInstance(shell.CLSID_ShellLink, None,
                                       pythoncom.CLSCTX_INPROC_SERVER, shell.IID_IShellLink)
     link.SetPath(os.path.join(os.path.dirname(sys.executable), "pythonw.exe"))
