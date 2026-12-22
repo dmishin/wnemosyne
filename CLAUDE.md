@@ -177,8 +177,9 @@ API:
   WebView2 profile in `%LOCALAPPDATA%\Wnemosyne`; the database wherever `db_path` says (relative:
   to the settings folder). `--config DIR` puts all of it in DIR (tests, trials on a copy).
   `source_db` is copied to `db_path`, together with its `_media` folder, on the first run if
-  `db_path` does not exist. On this machine `db_path` is the database the app used under the hub,
-  `%LOCALAPPDATA%\Wnemosyne\mnemosyne.db` (moved there from `..\hub\data\wnemosyne` in 2026-12).
+  `db_path` does not exist. On this machine `db_path` is
+  `%LOCALAPPDATA%\Wnemosyne\mnemosyne.db`: the database the app used under the hub, moved there
+  from `..\hub\data\wnemosyne` in 2026-12.
 - Private project: no work tracking.
 - Letter shortcuts use `letterKey(e)` (util.js), so that they work in non-Latin layouts.
 - Commit each phase. End commit messages with the Co-Authored-By line.
