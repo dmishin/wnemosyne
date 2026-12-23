@@ -33,16 +33,25 @@ class Stats:
         starts = [self.start_of_day_n_days_ago(n) for n in range(days, -1, -1)]
         return starts + [self.start_of_day_n_days_ago(-1)]
 
-    def _per_day(self, days):
+    def _log_filter(self, cards):
+        """SQL condition and args on log rows for the cards of _card_filter. The log knows
+        cards only by id, so rows of deleted cards drop out of any filter but 'all'."""
+        if cards == "all":
+            return "1", []
+        where, args = self._card_filter(cards)
+        return f"object_id in (select id from cards where {where})", args
+
+    def _per_day(self, days, cards="all"):
         """Per-day counts from one scan of the log, index 0 = `days` ago, last = today:
         added, reviews, learned (first grade >= 2), seen and correct (scheduled reviews,
-        and those graded >= 2: the base of retention)."""
+        and those graded >= 2: the base of retention). `cards` as in _card_filter."""
         bounds = self._day_starts(days)
         out = {k: [0] * (days + 1) for k in ("added", "reviews", "learned", "seen", "correct")}
+        where, args = self._log_filter(cards)
         for ts, event, grade, ret_reps, scheduled in self.con.execute(
-                """select timestamp, event_type, grade, ret_reps, scheduled_interval from log
-                where ?<=timestamp and timestamp<? and event_type in (?, ?)""",
-                (bounds[0], bounds[-1], ev.ADDED_CARD, ev.REPETITION)):
+                f"""select timestamp, event_type, grade, ret_reps, scheduled_interval from log
+                where ?<=timestamp and timestamp<? and event_type in (?, ?) and {where}""",
+                [bounds[0], bounds[-1], ev.ADDED_CARD, ev.REPETITION] + args):
             i = bisect.bisect_right(bounds, ts) - 1
             if not 0 <= i <= days:
                 continue
@@ -89,20 +98,34 @@ class Stats:
         d = self._per_day(days + window - 1)
         return self._retention(d["seen"], d["correct"], window)
 
-    def scheduled_future(self, days):
+    def scheduled_future(self, days, cards="all"):
         """Today (all cards due now, overdue included), then the cards becoming due on each
-        of the next `days` days (active cards only)."""
-        return [self.sch.scheduled_count()] + \
-            [self.sch.card_count_scheduled_n_days_from_now(n) for n in range(1, days + 1)]
+        of the next `days` days (active cards only, those of `cards` among them)."""
+        if cards in ("all", "active"):
+            return [self.sch.scheduled_count()] + \
+                [self.sch.card_count_scheduled_n_days_from_now(n) for n in range(1, days + 1)]
+        # The scheduler's queries (db.scheduled_count, card_count_scheduled_between), filtered.
+        where, args = self._card_filter(cards)
+        now, max_reps = self.sch.adjusted_now(), self.db.max_ret_reps_since_lapse
+        due = [row[0] for row in self.con.execute(
+            f"""select next_rep from cards where active=1 and grade>=2
+            and ret_reps_since_lapse<=? and next_rep<? and {where}""",
+            [max_reps, now + days * DAY] + args)]
+        out = [0] * (days + 1)
+        for t in due:
+            out[0 if t <= now else int((t - now) // DAY) + 1] += 1
+        return out
 
-    def totals_before(self, days):
+    def totals_before(self, days, cards="all"):
         """(cards added, cards learned) before the first day of the range: the bases of
         the cumulative series."""
+        where, args = self._log_filter(cards)
         return tuple(self.con.execute(
-            """select count(case when event_type=? then 1 end),
+            f"""select count(case when event_type=? then 1 end),
             count(case when event_type=? and grade>=2 and ret_reps=0 then 1 end)
-            from log where timestamp<?""",
-            (ev.ADDED_CARD, ev.REPETITION, self.start_of_day_n_days_ago(days))).fetchone())
+            from log where timestamp<? and {where}""",
+            [ev.ADDED_CARD, ev.REPETITION, self.start_of_day_n_days_ago(days)] + args
+        ).fetchone())
 
     # Card distributions.
 
@@ -149,14 +172,17 @@ class Stats:
                 "retention": round(100.0 * correct / seen, 1) if seen else None,
                 "total": self.con.execute("select count() from cards").fetchone()[0]}
 
-    def all(self, days, cards="all"):
+    def all(self, days, cards="all", over="all"):
+        """Everything for the page: `over` filters the day series and the schedule, `cards`
+        the distributions (both as in _card_filter); the summary is always of all cards."""
         lead = SMOOTHING - 1
-        long = self._per_day(days + lead)               # with the lead of the 7-day window
+        long = self._per_day(days + lead, over)         # with the lead of the 7-day window
         d = {k: v[lead:] for k, v in long.items()}      # the range itself
-        added_before, learned_before = self.totals_before(days)
-        return {"days": days, "cards": cards, "today_start": self.start_of_day_n_days_ago(0),
-                "summary": self.summary(days, d),
-                "scheduled_future": self.scheduled_future(days),
+        added_before, learned_before = self.totals_before(days, over)
+        return {"days": days, "cards": cards, "over": over,
+                "today_start": self.start_of_day_n_days_ago(0),
+                "summary": self.summary(days, d if over == "all" else None),
+                "scheduled_future": self.scheduled_future(days, over),
                 "added": d["added"], "added_before": added_before,
                 "learned": d["learned"], "learned_before": learned_before,
                 "reviews": d["reviews"],

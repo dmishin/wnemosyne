@@ -105,3 +105,30 @@ def test_smoothed_retention_and_cumulative_bases(builder):
     assert st.totals_before(3) == (1, 1)
     a = st.all(7)
     assert a["retention_smoothed"] == st.retention_smoothed(7) and a["added"] == st.cards_added(7)
+
+
+def test_over_time_tag_filter(builder):
+    db, ed, _ = setup(builder, active={"UNTAGGED"})
+    sch = SM2Scheduler(db, dict(CONFIG), clock=Clock(NOW), rng=FakeRng())
+    ed.add("1", {"f": "a", "b": "A"}, ["lang::ja"], grade=4, scheduler=sch)
+    ed.add("1", {"f": "b", "b": "B"}, ["other"], grade=4, scheduler=sch)
+    ja, other = (db.con.execute("select id from cards where question=?", (q,)).fetchone()[0]
+                 for q in "ab")
+    st = stats_for(db)
+    base = st.all(7)
+    t = local(2026, 6, 9, 9)
+    add_log(db, ev.REPETITION, t, object_id=ja, grade=5, ret_reps=2, scheduled_interval=DAY)
+    add_log(db, ev.REPETITION, t, object_id=other, grade=0, ret_reps=2, scheduled_interval=DAY)
+    add_log(db, ev.REPETITION, t, object_id="deleted", grade=0, ret_reps=2, scheduled_interval=DAY)
+    add_log(db, ev.ADDED_CARD, local(2026, 5, 1, 9), object_id=ja)
+    d = st.all(7, over="tag:lang")
+    assert d["over"] == "tag:lang"
+    assert d["reviews"][-2] == 1 and d["retention"][-2] == 100.0
+    assert st.all(7)["reviews"][-2] == 3
+    assert st.totals_before(7, "tag:lang") == (1, 0)
+    # The schedule: the same buckets as the scheduler's, for the tag's cards only.
+    assert sum(d["scheduled_future"]) == 1
+    assert [a + b for a, b in zip(d["scheduled_future"], st.scheduled_future(7, "tag:other"))] \
+        == st.scheduled_future(7) == base["scheduled_future"]
+    # The tiles stay those of all cards.
+    assert d["summary"] == st.all(7)["summary"]
