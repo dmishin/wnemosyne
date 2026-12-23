@@ -38,7 +38,14 @@ export function mountStats(view) {
     t = setTimeout(() => { if (last) render(root, tip, ...last, load); }, 150);
   };
   window.addEventListener("resize", resize);
-  return () => { alive = false; tip.remove(); window.removeEventListener("resize", resize); };
+  // Ctrl+D (activation), and adding, editing or deleting a card from any dialog.
+  const onChanged = () => load();
+  window.addEventListener("cards-changed", onChanged);
+  return () => {
+    alive = false; tip.remove();
+    window.removeEventListener("resize", resize);
+    window.removeEventListener("cards-changed", onChanged);
+  };
 }
 
 // hasActive: the tag or one of its subtags has active cards (the filter covers subtags).
