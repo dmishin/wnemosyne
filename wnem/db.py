@@ -157,10 +157,13 @@ class Database:
     # Tags.
 
     def tags_with_counts(self, include_untagged=False):
-        """[{id, name, count}] of all tags, by name; count = cards with the tag."""
-        return [{"id": i, "name": n, "count": c} for i, n, c in self.con.execute(
-            """select tags._id, tags.name, count(tags_for_card._card_id) from tags
+        """[{id, name, count, active}] of all tags, by name; count = cards with the tag,
+        active = active cards with the tag."""
+        return [{"id": i, "name": n, "count": c, "active": a} for i, n, c, a in self.con.execute(
+            """select tags._id, tags.name, count(tags_for_card._card_id),
+            count(case when cards.active=1 then 1 end) from tags
             left join tags_for_card on tags._id = tags_for_card._tag_id
+            left join cards on cards._id = tags_for_card._card_id
             where ? or tags.name != ? group by tags._id order by tags.name""",
             (include_untagged, UNTAGGED))]
 

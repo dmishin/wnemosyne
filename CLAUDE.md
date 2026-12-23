@@ -17,7 +17,8 @@ In scope:
 - **Activating cards and saved sets:** choose card types / fact views and tags (active tags, or all
   but forbidden tags), live count, apply; save, load, rename and delete named sets.
 - **Viewing statistics:** schedule, grades, easiness, cards learned and retention; one filter (all, active
-  or a tag) for all the charts.
+  or a tag) for all the charts. Tags without active cards (subtags included) are grayed out: the
+  schedule counts only active cards.
 - **Settings page:** database paths (with copy), scheduler options, and custom CSS per tag for
   the card text (stored in settings.json as `tag_styles`, never in the database), and web search
   engines (`search_engines`).
@@ -120,7 +121,7 @@ API:
   every review reply.
 - `GET /api/cards?q=&tag=&sort=&desc=&offset=&limit=`: a list built from the pregenerated columns.
 - `GET /api/cards/<_id>`: the rendered card plus its scheduling fields.
-- `GET /api/tags`
+- `GET /api/tags`: `[{id, name, count, active}]` (cards, active cards with the tag).
 - `GET /api/card_types`: the editable types with their fields.
 - `POST /api/cards {card_type_id, fields, tags, grade, force}`: add cards. Returns 409 with the
   duplicates unless `force` is set.

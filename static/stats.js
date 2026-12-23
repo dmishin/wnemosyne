@@ -19,10 +19,10 @@ export function mountStats(view) {
 
   async function load() {
     try {
-      const [data, tags] = await Promise.all([
-        api(`/api/stats?days=${days}&cards=${encodeURIComponent(cards)}`),
-        api("/api/tags"),
-      ]);
+      const tags = withActive(await api("/api/tags"));
+      // A tag that left the active set since it was chosen: back to all cards.
+      if (tags.some((t) => cards === "tag:" + t.name && !t.hasActive)) cards = "all";
+      const data = await api(`/api/stats?days=${days}&cards=${encodeURIComponent(cards)}`);
       last = [data, tags];
       if (alive) render(root, tip, data, tags, load);
     } catch (e) {
@@ -39,6 +39,14 @@ export function mountStats(view) {
   };
   window.addEventListener("resize", resize);
   return () => { alive = false; tip.remove(); window.removeEventListener("resize", resize); };
+}
+
+// hasActive: the tag or one of its subtags has active cards (the filter covers subtags).
+// The others are grayed out in the filter: their schedule would be empty.
+function withActive(tags) {
+  const live = tags.filter((t) => t.active > 0).map((t) => t.name);
+  return tags.map((t) => ({ ...t,
+    hasActive: live.some((n) => n === t.name || n.startsWith(t.name + "::")) }));
 }
 
 function render(root, tip, d, tags, reload) {
@@ -65,7 +73,8 @@ function render(root, tip, d, tags, reload) {
     onchange: (e) => { cards = e.target.value; reload(); } },
     el("option", { value: "all", selected: cards === "all" }, "All cards"),
     el("option", { value: "active", selected: cards === "active" }, "Active cards"),
-    tags.map((t) => el("option", { value: "tag:" + t.name, selected: cards === "tag:" + t.name },
+    tags.map((t) => el("option", { value: "tag:" + t.name, selected: cards === "tag:" + t.name,
+      disabled: !t.hasActive, title: t.hasActive ? null : "No active cards: not in the current card set" },
       `Tag: ${t.name}`)));
 
   const tiles = el("div", { class: "tiles" },

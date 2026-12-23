@@ -132,3 +132,14 @@ def test_over_time_tag_filter(builder):
         == st.scheduled_future(7) == base["scheduled_future"]
     # The tiles stay those of all cards.
     assert d["summary"] == st.all(7)["summary"]
+
+
+def test_tags_with_active_counts(builder):
+    db, ed, _ = setup(builder, active={"UNTAGGED"})
+    ed.add("1", {"f": "a", "b": "A"}, ["lang::ja"])
+    ed.add("1", {"f": "b", "b": "B"}, ["other"])
+    db.con.execute("""update cards set active=0 where _id in (select _card_id from tags_for_card
+        join tags on tags._id = _tag_id where tags.name='other')""")
+    t = {x["name"]: x for x in db.tags_with_counts()}
+    assert (t["lang::ja"]["count"], t["lang::ja"]["active"]) == (1, 1)
+    assert (t["other"]["count"], t["other"]["active"]) == (1, 0)
