@@ -6,7 +6,7 @@ import { api, el, segmented, setCounters } from "./util.js";
 const SVG = "http://www.w3.org/2000/svg";
 const RANGES = [7, 30, 90, 180, 365];
 const H = 180, PAD = { top: 12, right: 10, bottom: 22, left: 44 };
-let days = 30, cards = "all", over = "all";   // over: the cards of the "Over time" part
+let days = 30, cards = "all";
 const modes = JSON.parse(prefs.getItem("wnem-stats-modes") || "{}");
 
 export function mountStats(view) {
@@ -20,7 +20,7 @@ export function mountStats(view) {
   async function load() {
     try {
       const [data, tags] = await Promise.all([
-        api(`/api/stats?days=${days}&cards=${encodeURIComponent(cards)}&over=${encodeURIComponent(over)}`),
+        api(`/api/stats?days=${days}&cards=${encodeURIComponent(cards)}`),
         api("/api/tags"),
       ]);
       last = [data, tags];
@@ -60,15 +60,13 @@ function render(root, tip, d, tags, reload) {
 
   const rangeSel = segmented(RANGES.map((n) => [n, `${n} days`]), days,
     (n) => { days = n; reload(); }, "Range");
-  const cardSelect = (label, value, set, title) => el("select", { "aria-label": label, title,
-    onchange: (e) => { set(e.target.value); reload(); } },
-    el("option", { value: "all", selected: value === "all" }, "All cards"),
-    el("option", { value: "active", selected: value === "active" }, "Active cards"),
-    tags.map((t) => el("option", { value: "tag:" + t.name, selected: value === "tag:" + t.name },
+  const cardSel = el("select", { "aria-label": "Cards",
+    title: "Cards of all the charts below. Reviews of deleted cards count only under All cards; tags are the cards' current tags",
+    onchange: (e) => { cards = e.target.value; reload(); } },
+    el("option", { value: "all", selected: cards === "all" }, "All cards"),
+    el("option", { value: "active", selected: cards === "active" }, "Active cards"),
+    tags.map((t) => el("option", { value: "tag:" + t.name, selected: cards === "tag:" + t.name },
       `Tag: ${t.name}`)));
-  const overSel = cardSelect("Cards over time", over, (v) => { over = v; },
-    "Cards of the charts below. Reviews of deleted cards count only under All cards; tags are the cards' current tags");
-  const cardSel = cardSelect("Cards", cards, (v) => { cards = v; });
 
   const tiles = el("div", { class: "tiles" },
     tile("Scheduled today", s.scheduled),
@@ -110,9 +108,10 @@ function render(root, tip, d, tags, reload) {
 
   root.replaceChildren(
     tiles,
-    el("div", { class: "stats-head" }, el("h2", {}, "Over time"), rangeSel, overSel),
+    el("div", { class: "stats-head" }, el("label", { class: "stats-filter" }, "Charts for ", cardSel)),
+    el("div", { class: "stats-head" }, el("h2", {}, "Over time"), rangeSel),
     grid,
-    el("div", { class: "stats-head" }, el("h2", {}, "Cards"), cardSel),
+    el("div", { class: "stats-head" }, el("h2", {}, "Cards")),
     dist);
 }
 

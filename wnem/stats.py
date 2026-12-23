@@ -172,17 +172,16 @@ class Stats:
                 "retention": round(100.0 * correct / seen, 1) if seen else None,
                 "total": self.con.execute("select count() from cards").fetchone()[0]}
 
-    def all(self, days, cards="all", over="all"):
-        """Everything for the page: `over` filters the day series and the schedule, `cards`
-        the distributions (both as in _card_filter); the summary is always of all cards."""
+    def all(self, days, cards="all"):
+        """Everything for the page: `cards` (as in _card_filter) filters the day series, the
+        schedule and the distributions; the summary is always of all cards."""
         lead = SMOOTHING - 1
-        long = self._per_day(days + lead, over)         # with the lead of the 7-day window
+        long = self._per_day(days + lead, cards)         # with the lead of the 7-day window
         d = {k: v[lead:] for k, v in long.items()}      # the range itself
-        added_before, learned_before = self.totals_before(days, over)
-        return {"days": days, "cards": cards, "over": over,
-                "today_start": self.start_of_day_n_days_ago(0),
-                "summary": self.summary(days, d if over == "all" else None),
-                "scheduled_future": self.scheduled_future(days, over),
+        added_before, learned_before = self.totals_before(days, cards)
+        return {"days": days, "cards": cards, "today_start": self.start_of_day_n_days_ago(0),
+                "summary": self.summary(days, d if cards == "all" else None),
+                "scheduled_future": self.scheduled_future(days, cards),
                 "added": d["added"], "added_before": added_before,
                 "learned": d["learned"], "learned_before": learned_before,
                 "reviews": d["reviews"],

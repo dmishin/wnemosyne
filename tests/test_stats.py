@@ -121,8 +121,8 @@ def test_over_time_tag_filter(builder):
     add_log(db, ev.REPETITION, t, object_id=other, grade=0, ret_reps=2, scheduled_interval=DAY)
     add_log(db, ev.REPETITION, t, object_id="deleted", grade=0, ret_reps=2, scheduled_interval=DAY)
     add_log(db, ev.ADDED_CARD, local(2026, 5, 1, 9), object_id=ja)
-    d = st.all(7, over="tag:lang")
-    assert d["over"] == "tag:lang"
+    d = st.all(7, "tag:lang")
+    assert d["cards"] == "tag:lang" and d["grades"] == st.grades("tag:lang")
     assert d["reviews"][-2] == 1 and d["retention"][-2] == 100.0
     assert st.all(7)["reviews"][-2] == 3
     assert st.totals_before(7, "tag:lang") == (1, 0)

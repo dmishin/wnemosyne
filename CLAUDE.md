@@ -16,8 +16,8 @@ In scope:
   add dialog, which returns to the dialog as it was.
 - **Activating cards and saved sets:** choose card types / fact views and tags (active tags, or all
   but forbidden tags), live count, apply; save, load, rename and delete named sets.
-- **Viewing statistics:** schedule, grades, easiness, cards learned and retention; the "over time"
-  charts and the card distributions each have their own filter (all, active or a tag).
+- **Viewing statistics:** schedule, grades, easiness, cards learned and retention; one filter (all, active
+  or a tag) for all the charts.
 - **Settings page:** database paths (with copy), scheduler options, and custom CSS per tag for
   the card text (stored in settings.json as `tag_styles`, never in the database), and web search
   engines (`search_engines`).
@@ -133,13 +133,14 @@ API:
   if it is still active.
 - `POST /api/activation/sets {name, data}` (adds, or updates the set with that name),
   `POST /api/activation/sets/<_id> {name}` (renames), `POST /api/activation/sets/<_id>/delete`.
-- `GET /api/stats?days=<7|30|90|180|365>&cards=<all|active|tag:name>&over=<same>`: all statistics
-  in one response: summary counters (always of all cards); per-day series for the last `days` days (index 0 = `days` ago,
-  last = today): `reviews`, `added`, `learned`, `retention`, `retention_smoothed` (7-day window),
-  with `added_before` / `learned_before` as bases for cumulative lines; `scheduled_future` = today
-  (all due, overdue included) and the next `days` days; these are for the `over` filter (log rows
-  are matched to cards by id, so those of deleted cards count only under `all`); `grades` (-1..5) and `easiness` (24 bins from 1.3) for the `cards` filter
-  (a tag includes its subtags).
+- `GET /api/stats?days=<7|30|90|180|365>&cards=<all|active|tag:name>`: all statistics in one
+  response: summary counters (always of all cards); per-day series for the last `days` days
+  (index 0 = `days` ago, last = today): `reviews`, `added`, `learned`, `retention`,
+  `retention_smoothed` (7-day window), with `added_before` / `learned_before` as bases for
+  cumulative lines; `scheduled_future` = today (all due, overdue included) and the next `days`
+  days; `grades` (-1..5) and `easiness` (24 bins from 1.3). All but the summary are for the
+  `cards` filter (a tag includes its subtags; log rows are matched to cards by id, so those of
+  deleted cards count only under `all`).
 - `GET /api/settings`: paths, scheduler options, `tag_styles`, `search_engines` (`[{name, url, tags}]`,
   `%s` in the URL = the selected text). `POST /api/settings {scheduler, tag_styles, search_engines}`:
   validated; a scheduler change rebuilds the review queue.

@@ -310,8 +310,7 @@ def statistics():
     if days not in (7, 30, 90, 180, 365):
         abort(400)
     with locked() as s:
-        return jsonify(Stats(s.db, s.scheduler).all(days, request.args.get("cards", "all"),
-                                                  request.args.get("over", "all")))
+        return jsonify(Stats(s.db, s.scheduler).all(days, request.args.get("cards", "all")))
 
 
 # Activating cards and saved sets. Each change returns the new activation state.
