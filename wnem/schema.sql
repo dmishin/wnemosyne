@@ -1,4 +1,4 @@
--- Mnemosyne 2.9 database schema (libmnemosyne/databases/SQLite.py), for tests.
+-- Mnemosyne 2.9 database schema (libmnemosyne/databases/SQLite.py, SCHEMA with pregenerated data).
 create table facts(
         _id integer primary key,
         id text,

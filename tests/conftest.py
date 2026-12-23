@@ -9,7 +9,7 @@ sys.path.insert(0, ROOT)
 
 from wnem.db import Database  # noqa: E402
 
-SCHEMA = open(os.path.join(ROOT, "tests", "schema.sql"), encoding="utf-8").read()
+SCHEMA = open(os.path.join(ROOT, "wnem", "schema.sql"), encoding="utf-8").read()
 SAMPLE_DB = "C:/Users/dim/Prog/mnemosyne-2.9/mnemosyne.db"
 
 CONFIG = {

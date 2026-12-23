@@ -1,5 +1,6 @@
 """Settings page API and card preview, through the Flask app."""
 import json
+import os
 
 import pytest
 
@@ -13,7 +14,7 @@ def client(builder, tmp_path):
     builder.done().close()
     data = tmp_path / "data"
     data.mkdir()
-    (data / "settings.json").write_text(json.dumps({"db_path": builder.path, "source_db": ""}))
+    (data / "settings.json").write_text(json.dumps({"db_path": str(builder.path)}))
     import app as app_module
     app_module.S = app_module.Session(Settings(str(data)))
     yield app_module.app.test_client()
@@ -64,7 +65,6 @@ def test_search_engines_roundtrip(client):
 
 def test_settings_roundtrip(client, builder):
     s = client.get("/api/settings").get_json()
-    assert s["paths"]["database"].endswith("test.db")
     assert s["scheduler"]["day_starts_at"] == 3 and s["tag_styles"] == {}
     r = client.post("/api/settings", json={"scheduler": {"non_memorised_cards_in_hand": 5},
                                            "tag_styles": {"lang": "font-size: 2em;"}})
@@ -113,3 +113,39 @@ def test_prefs_are_kept_in_settings_json(client, tmp_path):
     saved = json.loads((tmp_path / "data" / "settings.json").read_text("utf-8"))
     assert saved["ui"] == {"wnem-theme": "dark"} and app_module.S.settings["ui"] == saved["ui"]
     assert client.post("/api/prefs", json={}, headers={"Origin": "http://evil.example"}).status_code == 403
+
+
+def test_data_select_move_import(client, builder, tmp_path):
+    import app as app_module
+    from wnem import location
+    d = client.get("/api/data").get_json()
+    assert d["database"].endswith("test.db") and d["database_exists"]
+    assert d["media"] == d["database"] + "_media"
+    old = d["database"]
+    # Select an empty folder: a new empty database there, and the app works on it.
+    d = client.post("/api/data/select", json={"path": str(tmp_path / "new")}).get_json()
+    assert d["database"] == str(tmp_path / "new" / "mnemosyne.db")
+    assert d["database_exists"] and d["media_exists"]
+    assert client.get("/api/cards").get_json()["total"] == 0
+    assert app_module.S.settings["db_path"] == d["database"]
+    # Import the first database: it has no cards here, so no question.
+    assert client.post("/api/data/import", json={"path": old}).status_code == 200
+    assert client.get("/api/cards").get_json()["total"] == 1
+    # Importing over cards asks first.
+    r = client.post("/api/data/import", json={"path": old})
+    assert r.status_code == 409 and r.get_json()["cards"] == 1
+    assert client.post("/api/data/import", json={"path": old, "force": True}).status_code == 200
+    assert os.path.exists(d["database"] + ".bak")
+    # Move it; a taken folder is refused and the app goes on where it was.
+    d = client.post("/api/data/move", json={"path": str(tmp_path / "moved")}).get_json()
+    assert d["database"] == str(tmp_path / "moved" / "mnemosyne.db")
+    assert not os.path.exists(tmp_path / "new" / "mnemosyne.db")
+    assert client.get("/api/cards").get_json()["total"] == 1
+    location.create_empty(str(tmp_path / "taken" / "mnemosyne.db"))
+    assert client.post("/api/data/move", json={"path": str(tmp_path / "taken")}).status_code == 400
+    assert client.get("/api/data").get_json()["database"] == d["database"]
+    assert client.get("/api/cards").get_json()["total"] == 1
+    # Not a Mnemosyne database.
+    (tmp_path / "junk.db").write_bytes(b"junk")
+    assert client.post("/api/data/import", json={"path": str(tmp_path / "junk.db"),
+                                                 "force": True}).status_code == 400

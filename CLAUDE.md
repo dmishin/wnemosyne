@@ -19,7 +19,8 @@ In scope:
 - **Viewing statistics:** schedule, grades, easiness, cards learned and retention; one filter (all, active
   or a tag) for all the charts. Tags without active cards (subtags included) are grayed out: the
   schedule counts only active cards.
-- **Settings page:** database paths (with copy), scheduler options, and custom CSS per tag for
+- **Settings page:** data location (database file and media folder, whether they exist, copy;
+  select another folder, move the data there, import a Mnemosyne database), scheduler options, and custom CSS per tag for
   the card text (stored in settings.json as `tag_styles`, never in the database), and web search
   engines (`search_engines`).
 - **Word search:** selecting text in any question or answer box pops up "Search in…" with the
@@ -75,10 +76,12 @@ which 1989 are active, and uses only card types 1 and 2.
   deleted tag is removed from all criteria. Each criterion change is logged as EDITED_CRITERION.
 - **Never change the schema.** Write only what Mnemosyne itself writes for these operations.
 - **Commit after every grade**, so that a crash or a killed process loses nothing.
-- **Never open a database the desktop Mnemosyne has open.** The app works on its own copy, `db_path`.
-  The default `source_db` is the user's real database,
-  `C:\Users\dim\Dropbox\Lang\mnemosyne.db` (often open in the desktop app; it is only copied, with its
-  `-journal`, and the copy is rolled back and checked).
+- **Never open a database the desktop Mnemosyne has open.** The app works on its own database,
+  `db_path`. Import only copies a Mnemosyne database (often the user's real one, open in the
+  desktop app): with its `-journal`, and the copy is rolled back and checked. The replaced
+  database is kept as `<db>.bak` (with `<db>.bak_media`).
+- A missing database is created empty, as Mnemosyne's `SQLite.new()` does (`wnem/schema.sql`,
+  `__UNTAGGED__` tag, `__DEFAULT__` criterion with it active, nothing logged).
 - **One app process per user.** `main()` locks `<settings folder>/instance.lock` (`msvcrt.locking`,
   released by the OS when the process ends); a second start shows "already running" and exits.
 
@@ -90,8 +93,9 @@ app.py              main(): --config (settings folder), instance lock, Session (
                     thread, pywebview window; when it closes, close the db and exit.
                     Thin routes; locked() / transaction() hold the one global lock
                     (transaction() commits or rolls back); errors map to 400/409/500
-wnem/settings.py    settings.json: db path, source db, scheduler config (Mnemosyne defaults), tag_styles,
+wnem/settings.py    settings.json: db path, scheduler config (Mnemosyne defaults), tag_styles,
                     search_engines
+wnem/location.py    data location: new empty database, safe copy, move, import (with .bak)
 wnem/db.py          sqlite3 access: Card dataclass, queue queries, counters, card list / detail
                     queries, tags, log rows and event types, rand_uuid, EditError
 wnem/scheduler.py   SM2 port; queue kept in memory (rebuilt after restart, as Mnemosyne does on load)
@@ -142,9 +146,15 @@ API:
   days; `grades` (-1..5) and `easiness` (24 bins from 1.3). All but the summary are for the
   `cards` filter (a tag includes its subtags; log rows are matched to cards by id, so those of
   deleted cards count only under `all`).
-- `GET /api/settings`: paths, scheduler options, `tag_styles`, `search_engines` (`[{name, url, tags}]`,
+- `GET /api/settings`: scheduler options, `tag_styles`, `search_engines` (`[{name, url, tags}]`,
   `%s` in the URL = the selected text). `POST /api/settings {scheduler, tag_styles, search_engines}`:
   validated; a scheduler change rebuilds the review queue.
+- `GET /api/data`: `{database, media, database_exists, media_exists}`.
+  `POST /api/data/select`, `/api/data/move`, `/api/data/import {force}` open a native folder or
+  file dialog (or take `path` from the body: tests) and reopen the session: queue, undo history
+  and review state start afresh. Select works on `<folder>/mnemosyne.db` (new and empty if
+  missing); move refuses a folder that already has data; import is 409 `{cards, path, backup}`
+  when the current database has cards and `force` is not set. Errors leave the old location open.
 - `POST /api/preview {card_type_id, fields}`: the rendered cards of a fact, nothing saved.
 - `POST /api/quit`: close the window (Ctrl+Q); the app then exits.
 - `GET /prefs.js`, `POST /api/prefs`: the page's preferences (see Desktop window).
@@ -181,8 +191,7 @@ API:
 - Files, as Windows apps keep them: settings in `%APPDATA%\Wnemosyne\settings.json`; log and
   WebView2 profile in `%LOCALAPPDATA%\Wnemosyne`; the database wherever `db_path` says (relative:
   to the settings folder). `--config DIR` puts all of it in DIR (tests, trials on a copy).
-  `source_db` is copied to `db_path`, together with its `_media` folder, on the first run if
-  `db_path` does not exist. On this machine `db_path` is
+  The settings page changes `db_path` (select, move, import). On this machine `db_path` is
   `%LOCALAPPDATA%\Wnemosyne\mnemosyne.db`: the database the app used under the hub, moved there
   from `..\apps\hub\data\wnemosyne` in 2026-12.
 - Private project: no work tracking.

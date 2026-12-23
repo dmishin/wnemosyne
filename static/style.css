@@ -327,6 +327,11 @@ dialog.preview { width: min(46rem, 94vw); max-height: 90vh; }
 code.path { font-size: .85rem; background: var(--bg); padding: .2rem .4rem;
   overflow-wrap: anywhere; user-select: all; }
 .path-hint { grid-column: 2 / -1; color: var(--muted); font-size: .8rem; }
+.path-tail { display: flex; align-items: center; gap: .4rem; }
+.badge { font-size: .75rem; padding: .05rem .45rem; border-radius: 1rem; white-space: nowrap; }
+.badge.ok { color: var(--g4); background: color-mix(in srgb, var(--g4) 14%, transparent); }
+.badge.missing { color: var(--g0); background: color-mix(in srgb, var(--g0) 12%, transparent); }
+.panel .path-hint { margin: .5rem 0 0; }
 button.small { padding: .15em .55em; font-size: .85rem; }
 label.setting { display: grid; grid-template-columns: 16rem 8rem 1fr; gap: .6rem; align-items: center;
   margin-bottom: .35rem; }

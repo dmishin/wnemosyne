@@ -1,4 +1,4 @@
-// Settings: database location, scheduler options, custom card styles per tag and web search
+// Settings: data location (database and media folder; select, move, import), scheduler options, custom card styles per tag and web search
 // engines for selected words.
 import { api, applySearchEngines, applyTagStyles, el, loadCardSettings, qaBox, setCounters, toast }
   from "./util.js";
@@ -28,7 +28,7 @@ export function mountSettings(view) {
     saved = s.tag_styles;
     root.replaceChildren(
       el("h2", {}, "Settings"),
-      databaseSection(s.paths),
+      dataSection(),
       schedulerSection(s.scheduler),
       tagStylesSection(s.tag_styles),
       searchEnginesSection(s.search_engines));
@@ -36,20 +36,57 @@ export function mountSettings(view) {
 
   const post = (body) => api("/api/settings", body);
 
-  // Database.
-  function databaseSection(p) {
-    const row = (label, path, hint) => el("div", { class: "path-row" },
+  // Data location. Every change reloads the page: all views, counters and cached tag lists
+  // follow the database that is open now.
+  function dataSection() {
+    const box = el("section", { class: "panel" }, el("h3", {}, "Data"));
+    const rows = el("div");
+    const busy = (on) => box.querySelectorAll("button.act").forEach((b) => (b.disabled = on || b.dataset.off === "1"));
+    const run = async (url, extra = {}) => {
+      busy(true);
+      try {
+        let r;
+        try {
+          r = await api(url, extra);
+        } catch (e) {
+          if (e.status !== 409 || !e.data?.cards) throw e;
+          const n = e.data.cards.toLocaleString();
+          if (!confirm(`The current database has ${n} cards. Replace it with ${e.data.path}?\n\n` +
+            `The current one is kept as ${e.data.backup}.`)) return;
+          r = await api(url, { path: e.data.path, force: true });
+        }
+        if (!r.cancelled) location.reload();
+      } catch (e) { toast(e.message); }
+      finally { busy(false); }
+    };
+    const act = (label, title, url) => el("button", { class: "act", title, onclick: () => run(url) }, label);
+    const moveBtn = act("Move to new location…",
+      "Move the database and its media folder to another folder, and continue there.", "/api/data/move");
+    const row = (label, path, exists) => el("div", { class: "path-row" },
       el("span", { class: "path-label" }, label),
-      el("code", { class: "path" }, path || "–"),
-      path ? el("button", { class: "small", onclick: () => copy(path) }, "Copy") : el("span"),
-      hint ? el("span", { class: "path-hint" }, hint) : null);
-    return el("section", { class: "panel" },
-      el("h3", {}, "Database"),
-      row("Database", p.database, "The app works on this copy."),
-      row("Media", p.media),
-      row("Copied from", p.source_db,
-        "Used only when the database above does not exist: delete it to make a new copy."),
-      row("Settings file", p.settings_file));
+      el("code", { class: "path" }, path),
+      el("span", { class: "path-tail" },
+        el("span", { class: "badge " + (exists ? "ok" : "missing") }, exists ? "exists" : "not found"),
+        el("button", { class: "small", onclick: () => copy(path) }, "Copy")));
+    function show(d) {
+      rows.replaceChildren(row("Database", d.database, d.database_exists),
+        row("Media folder", d.media, d.media_exists));
+      moveBtn.dataset.off = d.database_exists ? "0" : "1";
+      busy(false);
+    }
+    box.append(rows,
+      el("div", { class: "panel-buttons" },
+        act("Select location…",
+          "Work on the data in another folder. Nothing is moved; a folder without a database gets a new empty one.",
+          "/api/data/select"),
+        moveBtn,
+        act("Import from Mnemosyne…",
+          "Replace the database with a copy of a Mnemosyne database and its media. The current one is kept as .bak.",
+          "/api/data/import")),
+      el("p", { class: "path-hint" }, "Select location: work on another folder (a new empty database if it has none). " +
+        "Move: take the current data there. Import: copy a Mnemosyne database over the current one."));
+    api("/api/data").then(show).catch((e) => rows.replaceChildren(el("p", { class: "muted" }, e.message)));
+    return box;
   }
 
   async function copy(text) {

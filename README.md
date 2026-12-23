@@ -18,17 +18,14 @@ pywin32) adds "Wnemosyne" to the Start menu, with its icon (`--desktop`: on the 
 taskbar from there.
 
 The settings are in `%APPDATA%\Wnemosyne\settings.json`; the log and the browser profile in
-`%LOCALAPPDATA%\Wnemosyne`. `db_path` in the settings says where the database is (by default
-`mnemosyne.db` in the settings folder). If it does not exist, the app copies `source_db` (by
-default `C:/Users/dim/Dropbox/Lang/mnemosyne.db`) there, together with its `_media` folder, and
-from then on works on that copy. If the desktop Mnemosyne has
-the database open, the copy gets its last saved state. To use another database, edit `db_path` or
-`source_db` in the settings and restart. Do not point the app at a database that the desktop
-Mnemosyne has open. Only one Wnemosyne can run at a time. Selecting a word in a card offers
+`%LOCALAPPDATA%\Wnemosyne`. The database and its media folder are where Settings → Data says (by
+default `mnemosyne.db` in the settings folder; created empty if missing). There you can select
+another folder, move the data to a new one, or import a Mnemosyne database: it is copied, so the
+desktop Mnemosyne may have it open (the copy gets its last saved state), and the replaced database
+is kept as `.bak`. Only one Wnemosyne can run at a time. Selecting a word in a card offers
 web searches, which open in the system browser.
 
-See [CLAUDE.md](CLAUDE.md) for the design, scope and plan. [LEAVING_THE_HUB.md](LEAVING_THE_HUB.md) is a
-general guide to turning a personal-app-hub app into a desktop app like this one.
+See [CLAUDE.md](CLAUDE.md) for the design, scope and plan.
 
 ## Keys (review)
 

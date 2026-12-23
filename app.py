@@ -22,7 +22,7 @@ from flask import Flask, Response, abort, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 from werkzeug.serving import make_server
 
-from wnem import render
+from wnem import location, render
 from wnem.activation import Activation, from_json
 from wnem.cardtypes import BUILTIN, editable_type
 from wnem.db import Database
@@ -48,7 +48,10 @@ class Session:
 
     def __init__(self, settings):
         self.settings = settings
-        self.db = Database(settings.ensure_db(), settings["max_ret_reps_since_lapse"])
+        path = settings.db_path()
+        if not os.path.exists(path):
+            location.create_empty(path)
+        self.db = Database(path, settings["max_ret_reps_since_lapse"])
         self.scheduler = SM2Scheduler(self.db, settings)
         self.rc = ReviewController(self.db, self.scheduler, settings["machine_id"])
 
@@ -368,11 +371,7 @@ def activation_delete_set(set_id):
 # Settings.
 
 def settings_json(st):
-    db_path = os.path.abspath(st.db_path())
-    return {"paths": {"database": db_path, "media": db_path + "_media",
-                      "source_db": st.get("source_db"),
-                      "settings_file": os.path.abspath(st.path)},
-            "scheduler": {k: st.get(k) for k in EDITABLE},
+    return {"scheduler": {k: st.get(k) for k in EDITABLE},
             "tag_styles": st.get("tag_styles") or {},
             "search_engines": st.get("search_engines") or []}
 
@@ -401,6 +400,101 @@ def settings_set():
         if changed:             # the scheduler reads the settings; rebuild its queue
             s.rc.reset_but_try_to_keep_current_card()
         return jsonify(settings_json(st))
+
+
+# Data location: the database file and its media folder.
+
+def data_json(st):
+    db_path = os.path.abspath(st.db_path())
+    return {"database": db_path, "media": location.media_dir(db_path),
+            "database_exists": os.path.isfile(db_path),
+            "media_exists": os.path.isdir(location.media_dir(db_path))}
+
+
+@app.get("/api/data")
+def data_get():
+    with locked() as s:
+        return jsonify(data_json(s.settings))
+
+
+def ask_path(kind, start):
+    """The path in the request body (tests), else one from a native dialog; None if cancelled.
+    Called without the lock: the dialog waits for the user."""
+    if body().get("path"):
+        return str(body()["path"])
+    if kind == "folder":
+        r = window.create_file_dialog(webview.FileDialog.FOLDER, directory=start)
+    else:
+        r = window.create_file_dialog(webview.FileDialog.OPEN, directory=start,
+                                      file_types=("Mnemosyne database (*.db)", "All files (*.*)"))
+    return r[0] if r else None
+
+
+def reopen(change):
+    """Close the database, run change(settings) (it may move files and change db_path), and open
+    a new Session on the result: queue, undo history and review state start afresh. If that
+    fails, the previous location is opened again and the error is raised."""
+    global S
+    with _lock:
+        st = S.settings
+        old = st["db_path"]
+        S.db.close()
+        try:
+            change(st)
+            S = Session(st)
+        except BaseException:
+            if st["db_path"] != old:
+                st["db_path"] = old
+                st.save()
+            S = Session(st)
+            raise
+        return data_json(st)
+
+
+def current_folder():
+    with locked() as s:
+        return os.path.dirname(os.path.abspath(s.settings.db_path()))
+
+
+@app.post("/api/data/select")
+def data_select():
+    """Work on <folder>/mnemosyne.db; a new empty database if there is none."""
+    folder = ask_path("folder", current_folder())
+    if not folder:
+        return jsonify(cancelled=True)
+    return jsonify(reopen(lambda st: st.set_location(folder)))
+
+
+@app.post("/api/data/move")
+def data_move():
+    """Move the database and its media folder to another folder."""
+    with locked() as s:
+        if not os.path.isfile(s.settings.db_path()):
+            raise ValueError("There is no database to move.")
+    folder = ask_path("folder", current_folder())
+    if not folder:
+        return jsonify(cancelled=True)
+
+    def move(st):
+        new = location.move_data(os.path.abspath(st.db_path()), folder)
+        st.set_location(os.path.dirname(new))
+    return jsonify(reopen(move))
+
+
+@app.post("/api/data/import")
+def data_import():
+    """Replace the database with a copy of a Mnemosyne database (and its media); the current
+    one is kept as .bak. 409 with the card count if it has cards and force is not set."""
+    src = ask_path("file", current_folder())
+    if not src:
+        return jsonify(cancelled=True)
+    location.check_sqlite_file(src)
+    with locked() as s:
+        cards = s.db.con.execute("select count() from cards").fetchone()[0]
+    if cards and not body().get("force"):
+        return jsonify(cards=cards, path=src,
+                       backup=location.backup_path(os.path.abspath(S.settings.db_path()))), 409
+    return jsonify(reopen(lambda st: location.import_db(src, os.path.abspath(st.db_path()))))
 
 
 @app.post("/api/preview")
