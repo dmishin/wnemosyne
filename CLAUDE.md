@@ -11,8 +11,9 @@ In scope:
 - **Learning:** the review screen with question, show answer, grades 0–5, counters and learn ahead.
 - **Viewing cards:** a browser with search, tag filter, sorting and card details.
 - **Adding, editing and deleting cards** of the built-in types 1 (front-to-back), 2 (both ways) and
-  3 (vocabulary), with tags. This includes the initial grade on add, a duplicate warning, and edit
-  and delete from both the browser and the review screen.
+  3 (vocabulary), with tags. This includes the initial grade on add, a duplicate warning, edit
+  and delete from both the browser and the review screen, and "Edit last added" (Ctrl+E) in the
+  add dialog, which returns to the dialog as it was.
 - **Activating cards and saved sets:** choose card types / fact views and tags (active tags, or all
   but forbidden tags), live count, apply; save, load, rename and delete named sets.
 - **Viewing statistics:** schedule, grades, easiness, cards learned and retention.

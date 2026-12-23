@@ -7,6 +7,11 @@ const SHORT = { "1": "One way", "2": "Both ways", "3": "Vocabulary" };
 
 let cardTypes = null;
 let tagNames = [];
+let lastAdded = null;   // _id of the first card of the last fact added in this session
+
+window.addEventListener("cards-changed", (e) => {
+  if (e.detail?.deleted?.includes(lastAdded)) lastAdded = null;
+});
 
 async function loadMeta() {
   if (!cardTypes) cardTypes = await api("/api/card_types");
@@ -38,14 +43,15 @@ function tagInput(value) {
   return [input, list];
 }
 
-/** Open the editor. mode "add", or "edit" with cardId. */
-export async function openEditor({ mode = "add", cardId = null } = {}) {
+/** Open the editor. mode "add", or "edit" with cardId. onClose: called when it closes. */
+export async function openEditor({ mode = "add", cardId = null, onClose = null } = {}) {
   await loadMeta();
   let card = null;
   if (mode === "edit") {
     card = await api(`/api/cards/${cardId}`);
     if (!card.edit_type) {
       toast(`Cards of type ${card.card_type_id} cannot be edited here.`);
+      onClose?.();
       return;
     }
   }
@@ -105,6 +111,8 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
     if (mode === "add") {
       prefs.setItem("wnem-add", JSON.stringify({ type: type.id, tags: tags.value }));
       toast(r.ids.length === 1 ? "Card added." : `${r.ids.length} cards added.`);
+      lastAdded = r.ids[0];
+      editLast.disabled = false;
       drawFields();
       tagNames = (await api("/api/tags")).map((t) => t.name);
       fieldsBox.querySelector("textarea").focus();
@@ -136,7 +144,25 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
     pv.showModal();
   }
 
+  // Add mode: edit the last added card, then come back here with this dialog as it was.
+  let hidden = false;
+  const editLast = el("button", { title: "Edit the last added card (Ctrl+E)",
+                                  onclick: () => editLastAdded() }, "Edit last added");
+  editLast.disabled = !lastAdded;
+  function editLastAdded() {
+    if (!lastAdded) return;
+    hidden = true;
+    dlg.close();
+    openEditor({ mode: "edit", cardId: lastAdded, onClose: () => {
+      hidden = false;
+      editLast.disabled = !lastAdded;
+      dlg.showModal();
+      fieldsBox.querySelector("textarea").focus();
+    } });
+  }
+
   const buttons = [
+    mode === "add" ? editLast : null,
     mode === "edit" ? el("button", { class: "danger", onclick: async () => {
       if (await deleteCard(cardId, card.sister_count)) dlg.close();
     } }, "Delete…") : null,
@@ -159,8 +185,15 @@ export async function openEditor({ mode = "add", cardId = null } = {}) {
     e.stopPropagation();       // keep review shortcuts out of the dialog
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
     if (letterKey(e) === "p" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); preview(); }
+    if (mode === "add" && letterKey(e) === "e" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault(); editLastAdded();
+    }
   });
-  dlg.addEventListener("close", () => dlg.remove());
+  dlg.addEventListener("close", () => {
+    if (hidden) return;
+    dlg.remove();
+    onClose?.();
+  });
   document.body.append(dlg);
   dlg.showModal();
   fieldsBox.querySelector("textarea").focus();

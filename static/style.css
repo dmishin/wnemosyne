@@ -59,8 +59,6 @@ kbd {
   display: flex; align-items: center; gap: 1rem; padding: .35rem .8rem;
   border-bottom: 1px solid var(--line); background: var(--panel);
 }
-.brand { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
-.brand img { width: 22px; height: 22px; }
 nav { display: flex; gap: .25rem; }
 nav a {
   color: var(--muted); text-decoration: none; padding: .25rem .6rem;
