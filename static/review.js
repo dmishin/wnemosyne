@@ -1,5 +1,6 @@
 // Review screen: question, show answer, grades 0-5.
 import { api, el, isTypingOrDialog, letterKey, qaBox, setCounters, toast } from "./util.js";
+import { openCardStats } from "./cardstats.js";
 import { deleteCard, openEditor } from "./editor.js";
 
 // Tooltips from libmnemosyne/review_controllers/SM2_controller.py.
@@ -90,6 +91,8 @@ export function mountReview(view) {
       undoButton(),
       el("button", { class: "link", onclick: () => openEditor({ mode: "edit", cardId: c.id }) },
         "Edit ", el("kbd", {}, "E")),
+      el("button", { class: "link", title: "Statistics of this card", onclick: () => openCardStats(c.id) },
+        "Stats ", el("kbd", {}, "I")),
       el("button", { class: "link", onclick: () => deleteCard(c.id, c.sister_count) }, "Delete"));
     root.replaceChildren(
       el("div", { class: "card-bar" },
@@ -118,6 +121,11 @@ export function mountReview(view) {
     if (letterKey(e) === "e" && !e.shiftKey && data.card) {
       e.preventDefault();
       openEditor({ mode: "edit", cardId: data.card.id });
+      return;
+    }
+    if (letterKey(e) === "i" && !e.shiftKey && data.card) {
+      e.preventDefault();
+      openCardStats(data.card.id);
       return;
     }
     if ((e.key === " " || e.key === "Enter") && (s === "SELECT SHOW" || s === "SELECT AHEAD")) {

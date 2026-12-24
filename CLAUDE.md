@@ -9,7 +9,8 @@ database format**. The UI is rewritten as a web page, shown in a desktop window 
 In scope:
 - **Scheduling:** a faithful port of the SM2 scheduler, so the web app and the desktop app agree.
 - **Learning:** the review screen with question, show answer, grades 0–5, counters and learn ahead.
-- **Viewing cards:** a browser with search, tag filter, sorting and card details.
+- **Viewing cards:** a browser with search, tag filter, sorting and card details; the current
+  card's statistics on the review screen (I), as Mnemosyne's "Current card" page.
 - **Adding, editing and deleting cards** of the built-in types 1 (front-to-back), 2 (both ways) and
   3 (vocabulary), with tags. This includes the initial grade on add, a duplicate warning, edit
   and delete from both the browser and the review screen, and "Edit last added" (Ctrl+E) in the
@@ -108,7 +109,8 @@ wnem/activation.py  all criterion logic: stored form, is_active, new / deleted t
                     criterion and saved sets; applying a criterion to all cards
 wnem/stats.py       statistics as JSON series (one bucketed log scan per request)
 static/             index.html + ES modules (app.js router, util.js, review.js, cards.js, editor.js,
-                    activate.js, quickset.js, stats.js, settings.js, search.js = word search menu),
+                    activate.js, quickset.js, stats.js, settings.js, search.js = word search menu,
+                    cardstats.js = one card's statistics),
                     style.css, icons (made by tools/make_icons.py)
 tests/              pytest; fixtures use a temp copy of a small generated DB (and the sample DB if present)
 ```
@@ -124,7 +126,8 @@ API:
   undo history. 409 if there is nothing to undo or the card changed since. `can_undo` is in
   every review reply.
 - `GET /api/cards?q=&tag=&sort=&desc=&offset=&limit=`: a list built from the pregenerated columns.
-- `GET /api/cards/<_id>`: the rendered card plus its scheduling fields.
+- `GET /api/cards/<_id>`: the rendered card plus its scheduling fields, history, `thinking_time`
+  `{average, total}`, and `last_rep_text` / `next_rep_text` (Mnemosyne's interval strings).
 - `GET /api/tags`: `[{id, name, count, active}]` (cards, active cards with the tag).
 - `GET /api/card_types`: the editable types with their fields.
 - `POST /api/cards {card_type_id, fields, tags, grade, force}`: add cards. Returns 409 with the

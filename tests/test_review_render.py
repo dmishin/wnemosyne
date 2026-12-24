@@ -163,3 +163,20 @@ def test_undo_refused_if_card_changed(builder):
     with pytest.raises(NothingToUndo):
         rc.undo()
     assert db.card(graded._id).grade == 1 and not rc.can_undo()
+
+
+def test_interval_strings_as_mnemosyne(builder):
+    from conftest import CONFIG, Clock, FakeRng
+    from wnem.scheduler import DAY, SM2Scheduler
+    from test_scheduler import NOW
+    sch = SM2Scheduler(builder.done(), dict(CONFIG), clock=Clock(NOW), rng=FakeRng())
+    now = sch.adjusted_now()
+    nxt = sch.next_rep_to_interval_string
+    assert [nxt(now + d * DAY) for d in (0.5, 1.5, 40, 100, 400)] == \
+        ["tomorrow", "in 2 days", "in 1 month", "in 3 months", "in 1.1 years"]
+    assert [nxt(now - d * DAY) for d in (0.5, 1.5, 5, 40, 100, 400)] == \
+        ["today", "1 day overdue", "5 days overdue", "1 month overdue", "3 months overdue",
+         "1.1 years overdue"]
+    last = sch.last_rep_to_interval_string
+    assert [last(NOW - d * DAY) for d in (0, 1, 5, 40, 100, 400)] == \
+        ["today", "yesterday", "5 days ago", "1 month ago", "3 months ago", "1.1 years ago"]

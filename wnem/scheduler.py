@@ -45,6 +45,51 @@ class SM2Scheduler:
             now -= time.timezone
         return int(now)
 
+    def next_rep_to_interval_string(self, next_rep, now=None):
+        """'tomorrow', 'in 2 months', '3 days overdue', ... (scheduler.py)."""
+        if now is None:
+            now = self.adjusted_now()
+        d = (next_rep - now) / DAY
+        if d >= 365:
+            return "in %.1f years" % (d / 365.)
+        if d >= 62:
+            return f"in {int(d / 31)} months"
+        if d >= 31:
+            return "in 1 month"
+        if d >= 1:
+            return f"in {int(d) + 1} days"
+        if d >= 0:
+            return "tomorrow"
+        if d >= -1:
+            return "today"
+        if d >= -2:
+            return "1 day overdue"
+        if d >= -31:
+            return f"{int(-d)} days overdue"
+        if d >= -62:
+            return "1 month overdue"
+        if d >= -365:
+            return f"{int(-d / 31)} months overdue"
+        return "%.1f years overdue" % (-d / 365.)
+
+    def last_rep_to_interval_string(self, last_rep, now=None):
+        """'today', 'yesterday', '5 days ago', ... (scheduler.py): both snapped to midnight UTC."""
+        if now is None:
+            now = self.clock()
+        shift = self.config["day_starts_at"] * HOUR
+        d = (self.midnight_UTC(last_rep - shift) - self.midnight_UTC(now - shift)) / DAY
+        if d > -1:
+            return "today"
+        if d > -2:
+            return "yesterday"
+        if d > -31:
+            return f"{int(-d)} days ago"
+        if d > -62:
+            return "1 month ago"
+        if d > -365:
+            return f"{int(-d / 31.)} months ago"
+        return "%.1f years ago" % (-d / 365.)
+
     def true_scheduled_interval(self, card):
         interval = card.next_rep - card.last_rep
         if card.grade < 2:

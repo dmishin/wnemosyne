@@ -254,6 +254,12 @@ def card_detail(card_id):
         return jsonify(card.to_dict() | render.render_card(db, card) | {
             "history": db.card_history(card),
             "adjusted_now": s.scheduler.adjusted_now(),
+            # The "Current card" statistics page (statistics_pages/current_card.py).
+            "next_rep_text": s.scheduler.next_rep_to_interval_string(card.next_rep)
+            if card.grade >= 0 else None,
+            "last_rep_text": s.scheduler.last_rep_to_interval_string(card.last_rep)
+            if card.grade >= 0 else None,
+            "thinking_time": db.thinking_time(card),
             "edit_type": ct.to_dict() if ct else None,
             "fields": db.fact_data(card._fact_id),
             "tag_names": db.tag_names_for_card(card_id),

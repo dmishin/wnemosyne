@@ -133,6 +133,14 @@ class Database:
             f"""select {", ".join(HISTORY_COLUMNS)} from log where event_type=? and object_id=?
             order by timestamp""", (REPETITION, card.id))]
 
+    def thinking_time(self, card):
+        """{average, total} seconds over the card's repetitions (SQLite_statistics:
+        average_thinking_time, total_thinking_time; 0 without any)."""
+        avg, total = self.con.execute(
+            """select avg(thinking_time), sum(thinking_time) from log where object_id=?
+            and event_type=?""", (card.id, REPETITION)).fetchone()
+        return {"average": avg or 0, "total": total or 0}
+
     def card_list(self, q="", tag="", active=None, sort="id", desc=False, offset=0, limit=100):
         """(total, [row dict]) of the card browser, from the pregenerated columns."""
         where, args = [], []

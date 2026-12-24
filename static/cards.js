@@ -1,5 +1,6 @@
 // Card browser: search, tag filter, sortable table, details pane with edit and delete.
-import { api, dueDate, el, localDate, qaBox, setCounters } from "./util.js";
+import { api, dueDate, el, qaBox, setCounters } from "./util.js";
+import { cardStats } from "./cardstats.js";
 import { deleteCard, openEditor } from "./editor.js";
 
 const PAGE = 100;
@@ -8,7 +9,6 @@ const COLUMNS = [
   ["grade", "Grade", "num"], ["next_rep", "Next rep", "date"], ["easiness", "Easiness", "num"],
   ["reps", "Reps", "num"],
 ];
-const days = (s) => (s == null ? "" : (s / 86400).toFixed(s % 86400 ? 1 : 0) + " d");
 
 export function mountCards(view) {
   const st = { q: "", tag: "", sort: "id", desc: false, offset: 0, selected: null };
@@ -81,7 +81,6 @@ export function mountCards(view) {
 
   async function showDetail(id) {
     const c = await api(`/api/cards/${id}`);
-    const prop = (k, v) => [el("dt", {}, k), el("dd", {}, v == null ? "" : String(v))];
     detail.classList.add("open");
     detail.replaceChildren(
       el("div", { class: "detail-tools" },
@@ -93,25 +92,7 @@ export function mountCards(view) {
       qaBox("question", c.question, c.tag_names),
       el("div", { class: "label" }, "Answer"),
       qaBox("answer", c.answer, c.tag_names),
-      el("dl", { class: "props" },
-        prop("Tags", c.tags === "__UNTAGGED__" ? "" : c.tags),
-        prop("Active", c.active ? "yes" : "no"),
-        prop("Grade", c.grade < 0 ? "unseen" : c.grade),
-        prop("Easiness", c.grade < 0 ? "" : c.easiness.toFixed(2)),
-        prop("Next repetition", c.grade >= 2 ? dueDate(c.next_rep) : ""),
-        prop("Last repetition", localDate(c.last_rep)),
-        prop("Repetitions", `${c.acq_reps} acquisition, ${c.ret_reps} retention`),
-        prop("Lapses", c.lapses),
-        prop("Created", localDate(c.creation_time)),
-        prop("Card view", c.fact_view_id)),
-      c.history.length ? el("table", { class: "history" },
-        el("tr", {}, ["Date", "Grade", "Easiness", "Scheduled", "Actual", "Think"].map((h) => el("th", {}, h))),
-        c.history.map((h) => el("tr", {},
-          el("td", {}, localDate(h.timestamp)), el("td", {}, String(h.grade)),
-          el("td", {}, h.easiness == null ? "" : h.easiness.toFixed(2)),
-          el("td", {}, days(h.scheduled_interval)), el("td", {}, days(h.actual_interval)),
-          el("td", {}, h.thinking_time == null ? "" : h.thinking_time + " s"))))
-        : el("div", { class: "placeholder" }, "No repetitions yet"));
+      ...cardStats(c));
   }
 
   const onChanged = (e) => {

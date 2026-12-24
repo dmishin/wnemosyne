@@ -1,8 +1,14 @@
 # wnemosyne
 
-A desktop app for a Mnemosyne 2.x database, written as a web page in a pywebview window: review cards; browse, add, edit and delete them;
-choose which cards are active, with saved sets; and see statistics. It uses the SM2 scheduler, ported from Mnemosyne 2.9, so the web app and the desktop app
+Wnemosyne is a port of Mnemosyne 2.x with pywebview interface instead of pyqt. It uses the SM2 scheduler, ported from Mnemosyne 2.9, so the web app and the desktop app
 schedule cards the same way.
+
+Why? Because I liked it more, and web interface is easier to customize.
+
+Additional features:
+ - Configurable styles per tag: you can now set separate font for your Japanese cards.
+ - COnfigurable quick search engines: 
+
 
 ## Run
 
@@ -35,6 +41,7 @@ See [CLAUDE.md](CLAUDE.md) for the design, scope and plan.
 | 0 – 5 | Grade |
 | Ctrl+Z / Backspace | Undo grade: show the previous card again and grade it anew (up to 20 back) |
 | E | Edit the current card |
+| I | Statistics of the current card |
 | A | Add cards (anywhere) |
 | Ctrl+Enter | Save in the add/edit dialog |
 | Ctrl+D | Activate a saved set: ↑/↓ or 1–9, then Enter |

@@ -149,6 +149,8 @@ table.history { font-size: .8rem; border-collapse: collapse; width: 100%; }
 table.history th, table.history td { padding: .2rem .4rem; text-align: right;
   border-bottom: 1px solid var(--line); }
 table.history th { color: var(--muted); font-weight: 600; }
+dialog.card-stats dl.props { margin-bottom: .8rem; }
+dialog.card-stats table.history { display: block; max-height: 40vh; overflow: auto; }
 .placeholder { margin: auto; color: var(--muted); }
 
 .toast {
