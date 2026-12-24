@@ -6,9 +6,13 @@ schedule cards the same way.
 Why? Because I liked it more, and web interface is easier to customize.
 
 Additional features:
- - Configurable styles per tag: you can now set separate font for your Japanese cards.
- - COnfigurable quick search engines: 
+ - Configurable styles per tag: you can now set separate font for your Japanese cards
+ - Configurable quick search engines: search selected word in the online dictionaries
+ - Night mode in the UI
+ - Cumulative plots in the statistics page
+ - Can undo grading and card addition
 
+AI use: Wnemosyne is a vibeware (those part of it that was not taken directly from the Mnemosyne)
 
 ## Run
 
